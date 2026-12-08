@@ -50,18 +50,8 @@
     if (!recording) return;
     e.preventDefault();
     e.stopPropagation();
+    // Any key works, alone or with modifiers (Numpad *, - and + on their own are fine).
     if (modifiers.has(e.key)) return;
-    if (e.key === 'Escape') return finish(recording, null);
-    if ((e.key === 'Backspace' || e.key === 'Delete') && !e.ctrlKey && !e.altKey && !e.shiftKey) return finish(recording, '');
-    const isF = /^F\d+$/.test(e.code);
-    if (!isF && !e.ctrlKey && !e.altKey && !e.metaKey) {
-      error = 'Use Ctrl, Alt or Shift with a key (F1 to F24 work on their own), so typing in games never triggers it.';
-      return;
-    }
-    if (!isF && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
-      error = 'Shift alone would fire while typing capital letters. Add Ctrl or Alt.';
-      return;
-    }
     const combo = [e.ctrlKey && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift', e.metaKey && 'super', e.code].filter(Boolean).join('+');
     finish(recording, combo);
   }
@@ -71,7 +61,7 @@
 
 <div class="page">
   <h1>Hotkeys</h1>
-  <p class="intro">Click a hotkey, then press the new keys. Esc cancels, Backspace clears it. They work in games and on the desktop.</p>
+  <p class="intro">Click a hotkey, then press any key or combo. They work in games and on the desktop.</p>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   <section>
@@ -82,9 +72,16 @@
           <span class="hint">{names[row.action][1]}</span>
           {#if !row.ok}<span class="warn">Another app is using {row.label}. Pick a different combo.</span>{/if}
         </div>
+        <div class="actions">
+        {#if recording === row.action}
+          <button class="small" onclick={() => finish(row.action, null)}>Cancel</button>
+        {:else if row.combo}
+          <button class="small" onclick={() => finish(row.action, '')} aria-label="Clear hotkey for {names[row.action][0]}">Clear</button>
+        {/if}
         <button class="bind" class:recording={recording === row.action} class:unset={!row.combo} onclick={() => startRecording(row.action)} aria-label="Change hotkey for {names[row.action][0]}, now {row.label || 'not set'}">
           {#if recording === row.action}Press keys…{:else if row.combo}{row.label}{:else}Not set{/if}
         </button>
+        </div>
       </div>
     {/each}
   </section>
@@ -141,6 +138,20 @@
   }
   .error {
     color: var(--accent);
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .small {
+    padding: 4px 10px;
+    font-size: 13px;
+    color: var(--text-muted);
+    background: none;
+  }
+  .small:hover {
+    color: var(--text);
   }
   .bind {
     flex: none;

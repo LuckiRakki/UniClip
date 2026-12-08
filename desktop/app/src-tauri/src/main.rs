@@ -353,6 +353,18 @@ fn pretty_combo(combo: &str) -> String {
     combo
         .split('+')
         .map(|k| {
+            let num = match k {
+                "NumpadMultiply" => Some("Num *".to_string()),
+                "NumpadSubtract" => Some("Num -".to_string()),
+                "NumpadAdd" => Some("Num +".to_string()),
+                "NumpadDivide" => Some("Num /".to_string()),
+                "NumpadDecimal" => Some("Num .".to_string()),
+                "NumpadEnter" => Some("Num Enter".to_string()),
+                _ => k.strip_prefix("Numpad").filter(|d| d.len() == 1).map(|d| format!("Num {d}")),
+            };
+            if let Some(n) = num {
+                return n;
+            }
             let k = k.strip_prefix("Key").or_else(|| k.strip_prefix("Digit")).unwrap_or(k);
             let mut c = k.chars();
             c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
@@ -576,5 +588,7 @@ mod tests {
         assert_eq!(super::pretty_combo("ctrl+shift+KeyM"), "Ctrl+Shift+M");
         assert_eq!(super::pretty_combo("alt+Digit1"), "Alt+1");
         assert_eq!(super::pretty_combo(""), "");
+        assert_eq!(super::pretty_combo("NumpadMultiply"), "Num *");
+        assert_eq!(super::pretty_combo("ctrl+Numpad5"), "Ctrl+Num 5");
     }
 }
