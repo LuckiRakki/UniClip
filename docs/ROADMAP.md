@@ -265,6 +265,13 @@ Rough sizes assume one developer working part-time. Treat them as relative effor
 - Scrubbing hover previews on clip cards and the timeline, using a sprite strip of small frames made when the clip is saved.
 - Game-tinted viewer backgrounds, using a tint color picked from the clip and stored when it's saved.
 - Weekly stats strip in the library (clips saved, time captured, top game).
+- **Clip Carousel** at the top of the Library (details in FEATURES.md):
+  - This week / This month toggle, showing 5 to 10 featured clips. Picked from favorites first, then clips with markers, then the most-watched and most-shared, with pin and hide controls. Falls back to the newest clips.
+  - Each clip plays its highlight (a few seconds around a marker, else the saved trim, else the middle of the clip), then slides to the next and loops. Arrows, dots, hover to pause, click to open.
+  - Muted by default, then remembers whether you last had it muted or not.
+  - Auto-scroll switch on the carousel, an off switch in Settings > Appearance, and respects Windows "reduce motion".
+  - Performance: one video plays at a time, the next is preloaded just before it's needed, and it stops when the window is hidden or unfocused or a game is in front.
+  - New dependency: the library database records view and share counts per clip (added with the Phase 2 library work).
 - **Orbit view** (details in FEATURES.md; inspired by panospace's orbit-gallery, but UniClip builds its own):
   - A new "Orbit" tab above Library, and the start screen by default: a WebGL constellation of clips you can orbit, zoom, and fly to.
   - Hovering a clip expands it and plays it, muted, using the hover-preview sprites. Only one clip plays at a time.

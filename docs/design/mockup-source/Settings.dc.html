@@ -79,6 +79,17 @@ button:focus-visible{outline:2px solid #e2b4a6;outline-offset:2px}
     </section>
 
     <section style="display: flex; flex-direction: column; gap: 4px; padding: 20px; border-radius: 14px; background: #0b0f1a; border: 1px solid #1b2238; max-width: 980px">
+      <h2 style="margin: 0 0 2px; font-size: 16px; font-weight: 600">Library</h2>
+      <span style="font-size: 13px; color: #a3a8bd; margin-bottom: 8px">The Clip Carousel of your featured clips at the top of the Library.</span>
+      <sc-for list="{{toggles4}}" as="x" hint-placeholder-count="2">
+        <div style="display: flex; align-items: center; gap: 12px; min-height: 54px; border-top: 1px solid #141a2d">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px">{{x.label}}</span><span style="font-size: 12px; color: #878ca3">{{x.hint}}</span></div>
+          <button role="switch" aria-checked="{{x.on}}" aria-label="{{x.label}}" onClick="{{x.flip}}" style="width: 44px; height: 26px; border-radius: 13px; border: 0; padding: 3px; background: {{x.bg}}; display: flex"><span class="knob" style="width: 20px; height: 20px; border-radius: 50%; background: #fff; transform: {{x.x}}"></span></button>
+        </div>
+      </sc-for>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 4px; padding: 20px; border-radius: 14px; background: #0b0f1a; border: 1px solid #1b2238; max-width: 980px">
       <h2 style="margin: 0 0 8px; font-size: 16px; font-weight: 600">App</h2>
       <sc-for list="{{toggles2}}" as="x" hint-placeholder-count="3">
         <div style="display: flex; align-items: center; gap: 12px; min-height: 54px; border-top: 1px solid #141a2d">
@@ -102,7 +113,7 @@ button:focus-visible{outline:2px solid #e2b4a6;outline-offset:2px}
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { theme: 'Midnight', motion: false, startup: true, trayOnly: true, minimize: true, tray: 'color', orbitAnim: true, orbitBattery: true, start: 'orbit' };
+    this.state = { theme: 'Midnight', motion: false, startup: true, trayOnly: true, minimize: true, tray: 'color', orbitAnim: true, orbitBattery: true, start: 'orbit', carousel: true, carAuto: true };
   }
   renderVals() {
     const st = this.state;
@@ -123,6 +134,10 @@ class Component extends DCLogic {
       theme: st.theme,
       starts,
       startHint: st.orbitAnim ? 'The first tab you see when the app opens' : 'With animation off, Orbit shows a still star map',
+      toggles4: [
+        sw('carousel', 'Show Clip Carousel', 'Off removes the carousel from the Library completely'),
+        sw('carAuto', 'Auto-scroll', 'Moves to the next clip when a highlight ends. You can also pause it on the carousel'),
+      ],
       toggles3: [
         sw('orbitAnim', 'Animate Orbit', 'Drifting, shape morphs and hover playback. Off shows a still map with thumbnails, and uses almost no GPU'),
         sw('orbitBattery', 'Pause on battery or in a game', 'Stops the animation while a game is running or the laptop is unplugged'),

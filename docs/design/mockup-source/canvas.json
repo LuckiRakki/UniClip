@@ -15,7 +15,7 @@
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "Desktop · Library",
+      "title": "Desktop \u00b7 Library",
       "is_interactive": true
     },
     "Clip.dc.html": {
@@ -23,7 +23,7 @@
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "Desktop · Clip viewer and trim",
+      "title": "Desktop \u00b7 Clip viewer and trim",
       "is_interactive": true
     },
     "Sidebar.dc.html": {
@@ -38,7 +38,7 @@
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "Desktop · Capture & hotkeys",
+      "title": "Desktop \u00b7 Capture & hotkeys",
       "is_interactive": true
     },
     "Server.dc.html": {
@@ -46,7 +46,7 @@
       "y": 1500,
       "w": 1440,
       "h": 900,
-      "title": "Desktop · Server connection",
+      "title": "Desktop \u00b7 Server connection",
       "is_interactive": true
     },
     "Integrations.dc.html": {
@@ -54,7 +54,7 @@
       "y": 1500,
       "w": 1440,
       "h": 900,
-      "title": "Desktop · Integrations",
+      "title": "Desktop \u00b7 Integrations",
       "is_interactive": true
     },
     "Web.dc.html": {
@@ -62,7 +62,7 @@
       "y": 1500,
       "w": 1440,
       "h": 900,
-      "title": "Web viewer · Library",
+      "title": "Web viewer \u00b7 Library",
       "is_interactive": true,
       "expand": "fill"
     },
@@ -78,15 +78,22 @@
       "y": 1500,
       "w": 1440,
       "h": 900,
-      "title": "First run · Import from Medal",
+      "title": "First run \u00b7 Import from Medal",
       "is_interactive": true
+    },
+    "MoonOG.dc.html": {
+      "x": 1520,
+      "y": 3000,
+      "w": 1440,
+      "h": 760,
+      "title": "Moon in original colors"
     },
     "TrayMenu.dc.html": {
       "x": 3040,
       "y": 3000,
       "w": 520,
       "h": 560,
-      "title": "Tray menu · Desktop clipping toggle",
+      "title": "Tray menu \u00b7 Desktop clipping toggle",
       "is_interactive": true
     },
     "Games.dc.html": {
@@ -94,7 +101,7 @@
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "Desktop · Games",
+      "title": "Desktop \u00b7 Games",
       "is_interactive": true
     },
     "Settings.dc.html": {
@@ -102,7 +109,7 @@
       "y": 1500,
       "w": 1440,
       "h": 900,
-      "title": "Desktop · Settings (theme)",
+      "title": "Desktop \u00b7 Settings (theme)",
       "is_interactive": true
     },
     "Orbit.dc.html": {
@@ -110,7 +117,7 @@
       "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "Desktop · Orbit (home)",
+      "title": "Desktop \u00b7 Orbit (home)",
       "is_interactive": true
     }
   },
@@ -127,6 +134,7 @@
     "Icons.dc.html",
     "MedalImport.dc.html",
     "Settings.dc.html",
+    "MoonOG.dc.html",
     "TrayMenu.dc.html"
   ],
   "notes": {
@@ -150,7 +158,7 @@
       "w": 420,
       "fill": "gray",
       "size": "m",
-      "text": "Information architecture\n\nLibrary (home): All · Favorites · Collections · Xbox imports. Filter chips, search (Ctrl K), multi-select bar.\n→ Clip: player, trim, Send to Discord, details, share link.\n\nSetup: Capture & hotkeys · Server · Integrations.\n\nAlways visible: buffer status card and server sync dot in the sidebar.\n\nWeb viewer: same tokens and cards, top nav instead of sidebar, no capture settings."
+      "text": "Information architecture\n\nLibrary (home): All \u00b7 Favorites \u00b7 Collections \u00b7 Xbox imports. Filter chips, search (Ctrl K), multi-select bar.\n\u2192 Clip: player, trim, Send to Discord, details, share link.\n\nSetup: Capture & hotkeys \u00b7 Server \u00b7 Integrations.\n\nAlways visible: buffer status card and server sync dot in the sidebar.\n\nWeb viewer: same tokens and cards, top nav instead of sidebar, no capture settings."
     },
     "flows": {
       "x": 4640,
@@ -158,7 +166,7 @@
       "w": 420,
       "fill": "orange",
       "size": "m",
-      "text": "Key flows (click through in Play)\n\n1. Save → share: hotkey saves clip → toast → Library → Clip → trim preset → Compress and copy → paste in Discord.\n2. Bulk: select clips in Library → Compress for Discord or Upload to server.\n3. First server link: Server → enter address → Test connection → pick what uploads.\n4. Xbox: Integrations → paste OpenXBL key → Import now → items appear tagged Xbox.\n5. Rebind: Capture → click a hotkey → press keys."
+      "text": "Key flows (click through in Play)\n\n1. Save \u2192 share: hotkey saves clip \u2192 toast \u2192 Library \u2192 Clip \u2192 trim preset \u2192 Compress and copy \u2192 paste in Discord.\n2. Bulk: select clips in Library \u2192 Compress for Discord or Upload to server.\n3. First server link: Server \u2192 enter address \u2192 Test connection \u2192 pick what uploads.\n4. Xbox: Integrations \u2192 paste OpenXBL key \u2192 Import now \u2192 items appear tagged Xbox.\n5. Rebind: Capture \u2192 click a hotkey \u2192 press keys."
     },
     "t3": {
       "x": 0,

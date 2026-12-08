@@ -30,6 +30,12 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #e2b4
 .bar{animation:rise .22s ease-out}
 @keyframes rise{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion: reduce){.card,.card .thumb,.bar,.toast,.draw,.scrub i{transition:none;animation:none}.card:hover{transform:none}}
+.video{background-size:220% 220%;animation:pan 6s ease-in-out infinite alternate}
+@keyframes pan{from{background-position:0% 30%}to{background-position:100% 70%}}
+.slide{transition:transform .6s cubic-bezier(.3,.8,.3,1),opacity .6s ease,filter .6s ease}
+.ctl{transition:background .15s ease}
+.ctl:hover{background:#1f2640}
+@media (prefers-reduced-motion: reduce){.video,.slide{animation:none;transition:none}}
 </style>
 </helmet>
 <div style="width: 1440px; height: 900px; display: flex; background: #05070d; font-family: Inter, system-ui, sans-serif; color: #eceaf2; overflow: hidden">
@@ -73,6 +79,48 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #e2b4
         </div>
         <button onClick="{{nextSort}}" style="height: 36px; padding: 0 12px; border-radius: 8px; background: transparent; border: 1px solid #1f263e; color: #eceaf2; font-size: 14px">{{sortLabel}}</button>
       </div>
+
+      <sc-if value="{{carOn}}" hint-placeholder-val="{{true}}">
+      <section aria-roledescription="carousel" aria-label="Featured clips" style="display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: center; gap: 10px">
+          <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Clip Carousel</h2>
+          <span style="font-size: 13px; color: #a3a8bd">{{carSub}}</span>
+          <div style="flex: 1"></div>
+          <div role="radiogroup" aria-label="Featured from" style="display: flex; gap: 2px; padding: 3px; border-radius: 9px; background: #0e1220; border: 1px solid #1f263e">
+            <sc-for list="{{ranges}}" as="r" hint-placeholder-count="2">
+              <button role="radio" aria-checked="{{r.on}}" onClick="{{r.pick}}" style="height: 28px; padding: 0 12px; border-radius: 7px; border: 0; background: {{r.bg}}; color: {{r.fg}}; font-size: 13px">{{r.label}}</button>
+            </sc-for>
+          </div>
+          <button class="ctl" onClick="{{toggleAuto}}" aria-pressed="{{auto}}" style="height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid #1f263e; background: #0e1220; color: {{autoFg}}; font-size: 13px; display: flex; align-items: center; gap: 6px">{{autoIcon}} {{autoLabel}}</button>
+          <button class="ctl" onClick="{{prev}}" aria-label="Previous clip" style="width: 34px; height: 34px; border-radius: 9px; border: 1px solid #1f263e; background: #0e1220; color: #eceaf2; font-size: 16px">‹</button>
+          <button class="ctl" onClick="{{next}}" aria-label="Next clip" style="width: 34px; height: 34px; border-radius: 9px; border: 1px solid #1f263e; background: #0e1220; color: #eceaf2; font-size: 16px">›</button>
+        </div>
+        <div style="position: relative; height: 300px; border-radius: 16px; overflow: hidden; background: #070a13; border: 1px solid #141a2d">
+          <div aria-hidden="true" style="position: absolute; inset: -40px; background: {{carAmb}}; filter: blur(50px); opacity: .55; transition: background 1s ease"></div>
+          <sc-for list="{{slides}}" as="sl" hint-placeholder-count="5">
+            <a href="Clip.dc.html" class="slide" aria-hidden="{{sl.hidden}}" style="position: absolute; left: 50%; top: 50%; width: 480px; aspect-ratio: 16 / 9; margin: -135px 0 0 -240px; border-radius: 12px; overflow: hidden; transform: translateX({{sl.x}}px) scale({{sl.sc}}); opacity: {{sl.o}}; filter: {{sl.filter}}; z-index: {{sl.z}}; box-shadow: {{sl.shadow}}; text-decoration: none; color: #eceaf2">
+              <div class="{{sl.vcls}}" style="position: absolute; inset: 0; background-image: {{sl.video}}"></div>
+              <div style="position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, rgba(5,7,13,.85))"></div>
+              <span style="position: absolute; top: 10px; left: 10px; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 7px; background: rgba(5,7,13,.72); font-size: 12px; font-weight: 600"><span style="width: 6px; height: 6px; border-radius: 50%; background: {{sl.dot}}"></span>{{sl.badge}}</span>
+              <span style="position: absolute; top: 10px; right: 10px; height: 24px; padding: 0 9px; border-radius: 7px; background: rgba(226,180,166,.18); border: 1px solid rgba(226,180,166,.4); font-size: 12px; color: #f0cfc4; display: flex; align-items: center">{{sl.why}}</span>
+              <div style="position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; align-items: center; gap: 10px">
+                <span style="flex: none; width: 28px; height: 28px; border-radius: 7px; background: {{sl.icon}}; font: 700 10px Inter, sans-serif; display: flex; align-items: center; justify-content: center; color: #fff">{{sl.ab}}</span>
+                <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{sl.title}}</span><span style="font-size: 12px; color: #cacde0">{{sl.meta}}</span></span>
+              </div>
+              <span style="position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.12)"><i style="display: block; height: 100%; width: {{sl.prog}}; background: linear-gradient(90deg, #c47fa0, #ffc9a3)"></i></span>
+            </a>
+          </sc-for>
+          <button onClick="{{toggleMute}}" aria-label="{{muteLabel}}" title="Remembers your last choice" style="position: absolute; right: calc(50% - 232px); bottom: 54px; z-index: 50; height: 30px; padding: 0 10px; border-radius: 8px; border: 0; background: rgba(5,7,13,.75); color: #eceaf2; font-size: 12px; display: flex; align-items: center; gap: 6px">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path d="{{muteIconPath}}"></path></svg>{{muteText}}
+          </button>
+          <div role="tablist" aria-label="Choose clip" style="position: absolute; left: 0; right: 0; bottom: 12px; z-index: 50; display: flex; justify-content: center; gap: 6px">
+            <sc-for list="{{dots}}" as="d" hint-placeholder-count="6">
+              <button role="tab" aria-selected="{{d.on}}" aria-label="{{d.label}}" onClick="{{d.pick}}" style="width: {{d.w}}; height: 6px; padding: 0; border-radius: 3px; border: 0; background: {{d.bg}}; transition: width .3s ease"></button>
+            </sc-for>
+          </div>
+        </div>
+      </section>
+      </sc-if>
 
       <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
         <sc-for list="{{stats}}" as="st" hint-placeholder-count="4">
@@ -153,13 +201,26 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #e2b4
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"carousel":{"editor":"enum","options":["on","off"],"default":"on"},"$preview":{"width":1440,"height":900}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { filter: 'all', sel: {}, toast: true, game: null, gamesOpen: false, sort: 0 };
+    this.state = { filter: 'all', sel: {}, toast: false, game: null, gamesOpen: false, sort: 0, ci: 0, cp: 0, auto: true, muted: true, range: 'week' };
+  }
+  componentWillUnmount() { clearInterval(this.ct); }
+  carTick() {
+    const st = this.state;
+    if (!st.auto) return;
+    const list = this.feat || [];
+    const len = list.length || 1;
+    const dur = (list[st.ci % len] || { secs: 7 }).secs;
+    const cp = st.cp + 0.1 / dur;
+    if (cp >= 1) this.setState({ ci: (st.ci + 1) % len, cp: 0 });
+    else this.setState({ cp });
   }
   renderVals() {
+    const carOn = (this.props.carousel ?? 'on') !== 'off';
+    if (carOn && !this.ct) this.ct = setInterval(() => this.carTick(), 100);
     const data = [
       { id: 'c1', title: 'Triple down at Fragment East', game: 'Apex Legends', when: 'Today 14:22', dur: '0:30', size: '148 MB', kind: 'clip', sync: 'synced', src: 'pc', h: 18 },
       { id: 'c2', title: 'Clutch 1v4 on Ascent', game: 'Valorant', when: 'Today 13:05', dur: '0:45', size: '212 MB', kind: 'clip', sync: 'local', src: 'pc', h: 350 },
@@ -246,6 +307,60 @@ class Component extends DCLogic {
       sortLabel: sorts[sort],
       nextSort: () => this.setState({ sort: (sort + 1) % sorts.length }),
       clips,
+      carOn,
+      ...(() => {
+        const st = this.state;
+        const week = [
+          ['Triple down at Fragment East', 'Apex Legends', 8, 'AL', 'Favorite', 8, 'Today'],
+          ['Clutch 1v4 on Ascent', 'Valorant', 350, 'VA', 'Most watched', 9, 'Today'],
+          ['Ceiling shot overtime winner', 'Rocket League', 205, 'RL', 'Shared 3 times', 6, 'Today'],
+          ['Malenia, finally', 'Elden Ring', 42, 'ER', 'Marker moment', 10, 'Yesterday'],
+          ['Ace with the Sheriff', 'Valorant', 350, 'VA', 'Favorite', 7, 'Mon'],
+          ['Overkill on Streets', 'Halo Infinite', 140, 'HI', 'From Xbox', 6, 'Yesterday'],
+        ];
+        const month = week.concat([
+          ['Squad wipe with Wraith', 'Apex Legends', 8, 'AL', 'Most watched', 8, 'Sun'],
+          ['Victory royale, last circle', 'Fortnite', 280, 'FN', 'Shared 5 times', 9, 'Nov 21'],
+        ]);
+        const list = (st.range === 'week' ? week : month).map(([title, game, h, ab, why, secs, when]) => ({ title, game, h, ab, why, secs, when }));
+        this.feat = list;
+        const n = list.length, ci = st.ci % n;
+        const go = (i) => this.setState({ ci: (i + n) % n, cp: 0 });
+        const slides = list.map((c, i) => {
+          let off = i - ci; if (off > n / 2) off -= n; if (off < -n / 2) off += n;
+          const a = Math.abs(off), cur = off === 0;
+          return {
+            x: off * 360, sc: cur ? 1 : a === 1 ? 0.74 : 0.6, o: cur ? 1 : a === 1 ? 0.55 : a === 2 ? 0.18 : 0,
+            z: 20 - a, filter: cur ? 'none' : 'saturate(.6) brightness(.7)', hidden: !cur,
+            shadow: cur ? '0 18px 50px rgba(0,0,0,.6), 0 0 40px hsla(' + c.h + ', 60%, 55%, .25)' : 'none',
+            vcls: cur ? 'video' : '',
+            video: 'radial-gradient(circle at 30% 40%, hsla(' + ((c.h + 60) % 360) + ', 70%, 70%, .4), transparent 45%), linear-gradient(120deg, hsl(' + c.h + ' 40% 40%), hsl(' + ((c.h + 40) % 360) + ' 35% 16%), hsl(' + ((c.h + 300) % 360) + ' 35% 28%))',
+            dot: cur ? '#ffc9a3' : '#878ca3',
+            badge: cur ? (st.auto ? 'Playing highlight · ' + c.secs + ' s' : 'Paused on highlight') : 'Up next',
+            why: c.why, icon: c.game === 'Desktop' ? 'linear-gradient(135deg, #3a4466, #1b2238)' : 'linear-gradient(135deg, hsl(' + c.h + ' 45% 52%), hsl(' + ((c.h + 20) % 360) + ' 40% 26%))',
+            ab: c.ab, title: c.title, meta: c.game + ' · ' + c.when,
+            prog: cur ? (st.cp * 100).toFixed(1) + '%' : '0%',
+          };
+        });
+        const cc = list[ci];
+        return {
+          slides,
+          carSub: (st.range === 'week' ? 'Your best of this week' : 'Your best of this month') + ' · ' + n + ' clips',
+          carAmb: 'radial-gradient(ellipse 60% 70% at 50% 50%, hsl(' + cc.h + ' 50% 40%), transparent 70%)',
+          ranges: [['week', 'This week'], ['month', 'This month']].map(([id, label]) => ({ label, on: st.range === id, bg: st.range === id ? '#eceaf2' : 'transparent', fg: st.range === id ? '#05070d' : '#cacde0', pick: () => this.setState({ range: id, ci: 0, cp: 0 }) })),
+          auto: st.auto,
+          autoLabel: st.auto ? 'Auto-scroll on' : 'Auto-scroll off',
+          autoIcon: st.auto ? '❚❚' : '▶',
+          autoFg: st.auto ? '#f0cfc4' : '#cacde0',
+          toggleAuto: () => this.setState({ auto: !st.auto }),
+          prev: () => go(ci - 1), next: () => go(ci + 1),
+          dots: list.map((c, i) => ({ on: i === ci, label: c.title, w: i === ci ? '22px' : '6px', bg: i === ci ? '#ffc9a3' : 'rgba(255,255,255,.3)', pick: () => go(i) })),
+          muteLabel: st.muted ? 'Turn sound on' : 'Mute',
+          muteText: st.muted ? 'Muted' : 'Sound on',
+          muteIconPath: st.muted ? 'M16 9l5 6M21 9l-5 6' : 'M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12',
+          toggleMute: () => this.setState({ muted: !st.muted }),
+        };
+      })(),
       countLabel: '248 items · 186 GB · 31 not yet on your server',
       hasSel: nSel > 0,
       selLabel: nSel + ' selected',
