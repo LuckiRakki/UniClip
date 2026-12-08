@@ -5,9 +5,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod games;
+mod library;
 mod settings;
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -18,6 +20,7 @@ use tauri::menu::{CheckMenuItem, CheckMenuItemBuilder, MenuBuilder, MenuItemBuil
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_autostart::ManagerExt as _;
+use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
 use uniclip_engine::{Config, Engine, Event, Mode, Target};
@@ -51,7 +54,11 @@ struct AppState {
     status: Mutex<Status>,
     settings: Mutex<Settings>,
     settings_path: PathBuf,
+    /// Library thumbnail cache.
+    thumbs_dir: PathBuf,
+    thumbs_running: AtomicBool,
     pause_item: CheckMenuItem<tauri::Wry>,
+    desktop_item: CheckMenuItem<tauri::Wry>,
 }
 
 fn state(app: &AppHandle) -> tauri::State<'_, AppState> {
@@ -209,6 +216,7 @@ fn set_desktop_clipping(app: &AppHandle, on: bool) {
     let mut settings = st.settings.lock().unwrap();
     settings.desktop_clipping = on;
     let _ = settings.save(&st.settings_path);
+    let _ = st.desktop_item.set_checked(on);
     // The game watcher picks up the change within a couple of seconds.
 }
 
@@ -249,6 +257,95 @@ fn open_clips_folder(app: AppHandle) -> Result<(), String> {
     std::process::Command::new("explorer").arg(&dir).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// Lets the UI load thumbnails (asset protocol) from the clips folder and the thumbnail cache only.
+fn allow_assets(app: &AppHandle) {
+    let st = state(app);
+    let scope = app.asset_protocol_scope();
+    let _ = scope.allow_directory(&st.settings.lock().unwrap().clips_dir, true);
+    let _ = scope.allow_directory(&st.thumbs_dir, true);
+}
+
+#[tauri::command(async)]
+fn list_clips(app: AppHandle) -> Vec<library::Clip> {
+    let st = state(&app);
+    let dir = st.settings.lock().unwrap().clips_dir.clone();
+    let clips = library::scan(&dir, &st.thumbs_dir);
+    let missing: Vec<_> = clips.iter().filter(|c| c.thumb.is_none()).cloned().collect();
+    if !missing.is_empty() && !st.thumbs_running.swap(true, Ordering::Relaxed) {
+        let (app, thumbs) = (app.clone(), st.thumbs_dir.clone());
+        std::thread::spawn(move || {
+            for clip in missing {
+                // Each finished thumbnail goes straight to the open Library.
+                match library::make_thumb(&thumbs, clip) {
+                    Ok(c) => {
+                        let _ = app.emit("clip", c);
+                    }
+                    Err(e) => eprintln!("thumbnail: {e}"),
+                }
+            }
+            state(&app).thumbs_running.store(false, Ordering::Relaxed);
+        });
+    }
+    clips
+}
+
+fn checked_clip(app: &AppHandle, path: &str) -> Result<PathBuf, String> {
+    let dir = state(app).settings.lock().unwrap().clips_dir.clone();
+    let p = PathBuf::from(path);
+    if library::is_clip(&dir, &p) { Ok(p) } else { Err("not a clip in the clips folder".into()) }
+}
+
+#[tauri::command]
+fn open_clip(app: AppHandle, path: String) -> Result<(), String> {
+    let p = checked_clip(&app, &path)?;
+    // explorer.exe opens a file with its default app (the user's video player).
+    std::process::Command::new("explorer").arg(p).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn show_clip(app: AppHandle, path: String) -> Result<(), String> {
+    let p = checked_clip(&app, &path)?;
+    std::process::Command::new("explorer").arg(format!("/select,{}", p.display())).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_settings(app: AppHandle) -> Settings {
+    state(&app).settings.lock().unwrap().clone()
+}
+
+/// Saves the settings and restarts the buffer if anything it uses changed.
+#[tauri::command(async)]
+fn set_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
+    let settings = settings.validated()?;
+    let st = state(&app);
+    let old = std::mem::replace(&mut *st.settings.lock().unwrap(), settings.clone());
+    settings.save(&st.settings_path).map_err(|e| e.to_string())?;
+    let _ = st.desktop_item.set_checked(settings.desktop_clipping);
+    allow_assets(&app);
+    if settings.capture_differs(&old) && st.engine.lock().unwrap().is_some() {
+        let source = st.source.lock().unwrap().clone();
+        switch_to(&app, source);
+    }
+    Ok(())
+}
+
+#[tauri::command(async)]
+fn pick_folder(app: AppHandle) -> Option<String> {
+    app.dialog().file().blocking_pick_folder().map(|p| p.to_string())
+}
+
+#[tauri::command]
+fn get_autostart(app: AppHandle) -> bool {
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command]
+fn set_autostart(app: AppHandle, on: bool) -> Result<bool, String> {
+    let al = app.autolaunch();
+    if on { al.enable() } else { al.disable() }.map_err(|e| e.to_string())?;
+    Ok(al.is_enabled().unwrap_or(false))
+}
+
 fn main() {
     tauri::Builder::default()
         // Must be first: a second launch just opens the existing app's window.
@@ -256,6 +353,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let handle = app.handle().clone();
             let settings_path = app.path().app_config_dir()?.join("settings.json");
@@ -280,8 +378,12 @@ fn main() {
                 status: Mutex::new(Status { detail: Some("waiting for a game".into()), ..Default::default() }),
                 settings: Mutex::new(settings),
                 settings_path,
+                thumbs_dir: app.path().app_cache_dir()?.join("thumbs"),
+                thumbs_running: AtomicBool::new(false),
                 pause_item: pause.clone(),
+                desktop_item: desktop.clone(),
             });
+            allow_assets(&handle);
 
             let autostart_item = autostart.clone();
             TrayIconBuilder::with_id("main")
@@ -298,7 +400,6 @@ fn main() {
                     "desktop" => {
                         let on = !state(app).settings.lock().unwrap().desktop_clipping;
                         set_desktop_clipping(app, on);
-                        let _ = desktop.set_checked(on);
                     }
                     "autostart" => {
                         let al = app.autolaunch();
@@ -332,7 +433,19 @@ fn main() {
             watch_games(handle);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_status, save_clip, open_clips_folder])
+        .invoke_handler(tauri::generate_handler![
+            get_status,
+            save_clip,
+            open_clips_folder,
+            list_clips,
+            open_clip,
+            show_clip,
+            get_settings,
+            set_settings,
+            pick_folder,
+            get_autostart,
+            set_autostart
+        ])
         .build(tauri::generate_context!())
         .expect("error while building UniClip")
         .run(|_app, event| {

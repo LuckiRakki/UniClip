@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Library thumbnails: decode one frame about a second in, scale it, and save it as a PNG.
+
+use std::ffi::CString;
+use std::path::Path;
+use std::ptr::{null, null_mut};
+
+use ffmpeg_sys_next as ff;
+
+use crate::encode::av_err;
+
+pub const THUMB_W: i32 = 384;
+pub const THUMB_H: i32 = 216;
+
+/// Writes a 384x216 PNG of `video` to `out` and returns the video's length in seconds.
+pub fn thumbnail(video: &Path, out: &Path) -> Result<f64, String> {
+    let cpath = CString::new(video.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+    let mut t = Thumb { ic: null_mut(), dec: null_mut(), enc: null_mut(), sws: null_mut(), frame: ff_frame(), rgb: ff_frame(), pkt: unsafe { ff::av_packet_alloc() } };
+    unsafe {
+        chk(ff::avformat_open_input(&mut t.ic, cpath.as_ptr(), null(), null_mut()), "open")?;
+        chk(ff::avformat_find_stream_info(t.ic, null_mut()), "stream info")?;
+        let duration = (*t.ic).duration.max(0) as f64 / ff::AV_TIME_BASE as f64;
+        let mut codec: *const ff::AVCodec = null();
+        let si = chk(ff::av_find_best_stream(t.ic, ff::AVMediaType::AVMEDIA_TYPE_VIDEO, -1, -1, &mut codec, 0), "no video stream")?;
+        let st = *(*t.ic).streams.add(si as usize);
+        let tb = (*st).time_base;
+        t.dec = ff::avcodec_alloc_context3(codec);
+        chk(ff::avcodec_parameters_to_context(t.dec, (*st).codecpar), "decoder params")?;
+        chk(ff::avcodec_open2(t.dec, codec, null_mut()), "open decoder")?;
+
+        // A second in skips black fade-ins; short clips use their middle.
+        let want = (duration / 2.0).min(1.0);
+        let start = if (*st).start_time == ff::AV_NOPTS_VALUE { 0 } else { (*st).start_time };
+        let mut got = false;
+        let mut eof = false;
+        'read: while !eof {
+            if ff::av_read_frame(t.ic, t.pkt) < 0 {
+                eof = true;
+                ff::avcodec_send_packet(t.dec, null());
+            } else {
+                if (*t.pkt).stream_index == si {
+                    ff::avcodec_send_packet(t.dec, t.pkt);
+                }
+                ff::av_packet_unref(t.pkt);
+            }
+            while ff::avcodec_receive_frame(t.dec, t.frame) == 0 {
+                got = true;
+                let pts = (*t.frame).best_effort_timestamp;
+                if pts != ff::AV_NOPTS_VALUE && (pts - start) as f64 * tb.num as f64 / tb.den as f64 >= want {
+                    break 'read;
+                }
+            }
+        }
+        if !got {
+            return Err("no frame decoded".into());
+        }
+
+        let f = &*t.frame;
+        t.sws = ff::sws_getContext(f.width, f.height, std::mem::transmute::<i32, ff::AVPixelFormat>(f.format), THUMB_W, THUMB_H, ff::AVPixelFormat::AV_PIX_FMT_RGB24, ff::SwsFlags::SWS_BILINEAR as i32, null_mut(), null_mut(), null());
+        if t.sws.is_null() {
+            return Err("scaler setup failed".into());
+        }
+        (*t.rgb).format = ff::AVPixelFormat::AV_PIX_FMT_RGB24 as i32;
+        (*t.rgb).width = THUMB_W;
+        (*t.rgb).height = THUMB_H;
+        chk(ff::av_frame_get_buffer(t.rgb, 0), "frame buffer")?;
+        ff::sws_scale(t.sws, f.data.as_ptr() as _, f.linesize.as_ptr(), 0, f.height, (*t.rgb).data.as_ptr(), (*t.rgb).linesize.as_ptr());
+
+        let png = ff::avcodec_find_encoder(ff::AVCodecID::AV_CODEC_ID_PNG);
+        t.enc = ff::avcodec_alloc_context3(png);
+        (*t.enc).width = THUMB_W;
+        (*t.enc).height = THUMB_H;
+        (*t.enc).pix_fmt = ff::AVPixelFormat::AV_PIX_FMT_RGB24;
+        (*t.enc).time_base = ff::AVRational { num: 1, den: 1 };
+        chk(ff::avcodec_open2(t.enc, png, null_mut()), "open png encoder")?;
+        chk(ff::avcodec_send_frame(t.enc, t.rgb), "encode png")?;
+        chk(ff::avcodec_receive_packet(t.enc, t.pkt), "encode png")?;
+        let data = std::slice::from_raw_parts((*t.pkt).data, (*t.pkt).size as usize);
+        // Write then rename, so a half-written thumbnail is never picked up.
+        let tmp = out.with_extension("tmp");
+        std::fs::write(&tmp, data).and_then(|_| std::fs::rename(&tmp, out)).map_err(|e| e.to_string())?;
+        Ok(duration)
+    }
+}
+
+fn ff_frame() -> *mut ff::AVFrame {
+    unsafe { ff::av_frame_alloc() }
+}
+
+fn chk(code: i32, what: &str) -> Result<i32, String> {
+    if code < 0 { Err(format!("{what}: {}", av_err(code))) } else { Ok(code) }
+}
+
+/// Frees everything on every exit path.
+struct Thumb {
+    ic: *mut ff::AVFormatContext,
+    dec: *mut ff::AVCodecContext,
+    enc: *mut ff::AVCodecContext,
+    sws: *mut ff::SwsContext,
+    frame: *mut ff::AVFrame,
+    rgb: *mut ff::AVFrame,
+    pkt: *mut ff::AVPacket,
+}
+
+impl Drop for Thumb {
+    fn drop(&mut self) {
+        unsafe {
+            ff::sws_freeContext(self.sws);
+            ff::avcodec_free_context(&mut self.dec);
+            ff::avcodec_free_context(&mut self.enc);
+            ff::av_frame_free(&mut self.frame);
+            ff::av_frame_free(&mut self.rgb);
+            ff::av_packet_free(&mut self.pkt);
+            if !self.ic.is_null() {
+                ff::avformat_close_input(&mut self.ic);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn thumbnail_of_test_video() {
+        let dir = std::env::temp_dir().join("uniclip-thumb-test");
+        let _ = std::fs::create_dir_all(&dir);
+        let video = dir.join("in.mp4");
+        // Needs ffmpeg.exe on PATH (tools/dev-tools.ps1 puts it there); skipped otherwise.
+        let made = std::process::Command::new("ffmpeg")
+            .args(["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=30:duration=3", "-c:v", "mpeg4"])
+            .arg(&video)
+            .status();
+        if !made.map(|s| s.success()).unwrap_or(false) {
+            eprintln!("ffmpeg not found, skipping");
+            return;
+        }
+        let png = dir.join("out.png");
+        let secs = super::thumbnail(&video, &png).unwrap();
+        assert!((secs - 3.0).abs() < 0.1, "duration {secs}");
+        let bytes = std::fs::read(&png).unwrap();
+        assert_eq!(&bytes[1..4], b"PNG");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
