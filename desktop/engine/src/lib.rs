@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! UniClip capture engine: WGC capture -> GPU encode -> disk/RAM replay buffer -> MP4 on demand.
+//! Runs on its own threads; the app talks to it through [`Engine`].
+
+mod buffer;
+mod capture;
+mod encode;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{TrySendError, sync_channel};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use buffer::{Buffer, Msg, Segment};
+pub use buffer::Mode;
+pub use capture::list_windows;
+use windows::Win32::Graphics::Direct3D11::*;
+
+/// Disk-mode write queue: 5 segments = 10 s of video (roadmap 1a).
+const QUEUE_SEGMENTS: usize = 5;
+
+#[derive(Clone, Debug)]
+pub enum Target {
+    PrimaryMonitor,
+    /// First visible, non-minimized window whose title contains this text.
+    WindowTitle(String),
+}
+
+#[derive(Clone, Debug)]
+pub struct Config {
+    pub target: Target,
+    pub mode: Mode,
+    pub clip_secs: u32,
+    pub fps: u32,
+    pub mbps: u32,
+    pub encoder: String,
+    pub out_dir: PathBuf,
+    pub seg_dir: PathBuf,
+}
+
+#[derive(Debug)]
+pub enum Event {
+    Saved(PathBuf),
+    SaveFailed(String),
+    /// Disk mode dropped a segment because the drive fell behind.
+    DriveBehind,
+    /// Capture stopped by itself (error), not by [`Engine::stop`].
+    Failed(String),
+}
+
+pub type OnEvent = Arc<dyn Fn(Event) + Send + Sync>;
+
+pub struct Engine {
+    save: Arc<AtomicBool>,
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+    pub description: String,
+}
+
+impl Engine {
+    /// Starts capturing. Returns once capture and the encoder are running, or with the setup error.
+    pub fn start(cfg: Config, on_event: OnEvent) -> Result<Engine, String> {
+        let save = Arc::new(AtomicBool::new(false));
+        let stop = Arc::new(AtomicBool::new(false));
+        let (ready_tx, ready_rx) = sync_channel::<Result<String, String>>(1);
+        let (s, st) = (save.clone(), stop.clone());
+        let thread = std::thread::Builder::new()
+            .name("uniclip-capture".into())
+            .spawn(move || {
+                if let Err(e) = run(cfg, s, st, &ready_tx, on_event.clone()) {
+                    // Before ready this reaches start(); after it, the app hears about it as an event.
+                    if ready_tx.try_send(Err(e.clone())).is_err() {
+                        on_event(Event::Failed(e));
+                    }
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        match ready_rx.recv() {
+            Ok(Ok(description)) => Ok(Engine { save, stop, thread: Some(thread), description }),
+            Ok(Err(e)) => {
+                let _ = thread.join();
+                Err(e)
+            }
+            Err(_) => Err("capture thread exited during setup".into()),
+        }
+    }
+
+    /// Saves the last `clip_secs` to an MP4; the result arrives as [`Event::Saved`].
+    pub fn save_clip(&self) {
+        self.save.store(true, Ordering::Relaxed);
+    }
+
+    /// Stops capture and deletes the segment folder. Blocks until the threads are done.
+    pub fn stop(mut self) {
+        self.stop_inner();
+    }
+
+    fn stop_inner(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+impl Drop for Engine {
+    fn drop(&mut self) {
+        self.stop_inner();
+    }
+}
+
+fn run(cfg: Config, save: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::sync::mpsc::SyncSender<Result<String, String>>, on_event: OnEvent) -> Result<(), String> {
+    let (device, d3d) = capture::create_device().map_err(|e| format!("D3D11 device: {e}"))?;
+    let (item, name) = match &cfg.target {
+        Target::WindowTitle(t) => capture::item_for_window(t).map_err(|e| e.to_string())?,
+        Target::PrimaryMonitor => (capture::item_for_primary_monitor().map_err(|e| e.to_string())?, "primary monitor".into()),
+    };
+    let size = item.Size().map_err(|e| e.to_string())?;
+    if size.Width < 128 || size.Height < 128 {
+        return Err(format!("{name} is {}x{}: minimized or too small to capture", size.Width, size.Height));
+    }
+    let cap = capture::Capture::start(&device, &item, cfg.fps).map_err(|e| format!("capture: {e}"))?;
+    let mut enc = encode::Encoder::new(&device, &d3d, size.Width as u32, size.Height as u32, cfg.fps, cfg.mbps as i64 * 1_000_000, &cfg.encoder)?;
+
+    // Our own copy of the newest frame, re-encoded when the source sends nothing new (static screens).
+    let last = unsafe {
+        let desc = D3D11_TEXTURE2D_DESC {
+            Width: size.Width as u32,
+            Height: size.Height as u32,
+            MipLevels: 1,
+            ArraySize: 1,
+            Format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM,
+            SampleDesc: windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            Usage: D3D11_USAGE_DEFAULT,
+            ..Default::default()
+        };
+        let mut t = None;
+        device.CreateTexture2D(&desc, None, Some(&mut t)).map_err(|e| e.to_string())?;
+        t.unwrap()
+    };
+
+    let (tx, rx) = sync_channel::<Msg>(QUEUE_SEGMENTS);
+    let dropped = Arc::new(AtomicU64::new(0));
+    let buf = Buffer { mode: cfg.mode, clip_secs: cfg.clip_secs, seg_dir: cfg.seg_dir.clone(), out_dir: cfg.out_dir.clone(), info: enc.info(), on_event: on_event.clone() };
+    let d2 = dropped.clone();
+    let buf_thread = std::thread::Builder::new().name("uniclip-buffer".into()).spawn(move || buf.run(rx, &d2)).map_err(|e| e.to_string())?;
+
+    let description = format!("{name} at {}x{} {} fps, {} Mbps, {}, {:?} mode, {} s clips", size.Width, size.Height, cfg.fps, cfg.mbps, cfg.encoder, cfg.mode, cfg.clip_secs);
+    let _ = ready.send(Ok(description));
+
+    let interval = Duration::from_secs_f64(1.0 / cfg.fps as f64);
+    let mut next = Instant::now();
+    let mut have_frame = false;
+    let mut cur = Segment { packets: Vec::new() };
+    let mut save_armed = false;
+    let mut result = Ok(());
+    while !stop.load(Ordering::Relaxed) {
+        if let Some((_frame, tex)) = cap.next_frame() {
+            let mut desc = D3D11_TEXTURE2D_DESC::default();
+            unsafe { tex.GetDesc(&mut desc) };
+            let bx = D3D11_BOX { left: 0, top: 0, front: 0, right: desc.Width.min(size.Width as u32), bottom: desc.Height.min(size.Height as u32), back: 1 };
+            unsafe { d3d.CopySubresourceRegion(&last, 0, 0, 0, 0, &tex, 0, Some(&bx)) };
+            have_frame = true;
+        }
+        if have_frame {
+            // A save closes the current segment with a forced keyframe, so the clip ends now, not up to 2 s ago.
+            let force = save.swap(false, Ordering::Relaxed);
+            save_armed |= force;
+            let r = enc.encode(&last, force, &mut |p| {
+                if p.key && !cur.packets.is_empty() {
+                    let seg = std::mem::replace(&mut cur, Segment { packets: Vec::new() });
+                    match tx.try_send(Msg::Segment(seg)) {
+                        Ok(()) => {}
+                        Err(TrySendError::Full(_)) => {
+                            dropped.fetch_add(1, Ordering::Relaxed);
+                            on_event(Event::DriveBehind);
+                        }
+                        Err(TrySendError::Disconnected(_)) => {}
+                    }
+                    if save_armed {
+                        save_armed = false;
+                        let _ = tx.send(Msg::Save);
+                    }
+                }
+                cur.packets.push(p);
+            });
+            if let Err(e) = r {
+                result = Err(e);
+                break;
+            }
+        }
+        next += interval;
+        let now = Instant::now();
+        if next > now {
+            std::thread::sleep(next - now);
+        } else {
+            next = now; // fell behind: skip ticks rather than burst
+        }
+    }
+    drop(tx); // ends the buffer thread, which deletes the segment folder
+    let _ = buf_thread.join();
+    result
+}

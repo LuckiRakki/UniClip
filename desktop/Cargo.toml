@@ -1,0 +1,12 @@
+[workspace]
+resolver = "3"
+members = ["engine", "capture-spike", "app/src-tauri"]
+
+[profile.release]
+debug = 1
+# bindgen (FFmpeg bindings) overflows the default stack when built unoptimized.
+[profile.release.build-override]
+opt-level = 2
+
+[profile.dev.build-override]
+opt-level = 2

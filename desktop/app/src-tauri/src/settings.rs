@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! User settings, stored as JSON in %APPDATA%\app.uniclip.desktop\settings.json.
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    /// "disk" or "ram".
+    pub buffer_mode: String,
+    pub clip_secs: u32,
+    pub fps: u32,
+    pub mbps: u32,
+    /// FFmpeg encoder name, or "auto" to try AMF, then NVENC.
+    pub encoder: String,
+    pub clips_dir: PathBuf,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            buffer_mode: "disk".into(),
+            clip_secs: 30,
+            fps: 60,
+            mbps: 20, // Balanced preset
+            encoder: "auto".into(),
+            clips_dir: PathBuf::from(std::env::var("USERPROFILE").unwrap_or_default()).join("Videos").join("UniClip"),
+        }
+    }
+}
+
+impl Settings {
+    pub fn load(path: &Path) -> Self {
+        std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    }
+
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::write(path, serde_json::to_string_pretty(self).unwrap())
+    }
+
+    pub fn encoders(&self) -> Vec<String> {
+        if self.encoder == "auto" {
+            // shortcut: no Quick Sync yet (needs QSV frames, not D3D11), add before Intel-only PCs are supported.
+            ["h264_amf", "h264_nvenc"].map(String::from).to_vec()
+        } else {
+            vec![self.encoder.clone()]
+        }
+    }
+}
