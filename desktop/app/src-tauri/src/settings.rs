@@ -52,6 +52,26 @@ impl Settings {
         std::fs::write(path, serde_json::to_string_pretty(self).unwrap())
     }
 
+    /// Rejects values the engine can't use (the UI only offers valid ones; settings.json may not).
+    pub fn validated(mut self) -> Result<Self, String> {
+        if !["disk", "ram"].contains(&self.buffer_mode.as_str()) {
+            return Err(format!("unknown buffer mode {}", self.buffer_mode));
+        }
+        self.clip_secs = self.clip_secs.clamp(10, 600);
+        self.fps = self.fps.clamp(15, 120);
+        self.mbps = self.mbps.clamp(2, 150);
+        if self.clips_dir.as_os_str().is_empty() {
+            return Err("clips folder is empty".into());
+        }
+        Ok(self)
+    }
+
+    /// True if the running buffer has to restart to pick up `other`'s values.
+    pub fn capture_differs(&self, other: &Settings) -> bool {
+        (&self.buffer_mode, self.clip_secs, self.fps, self.mbps, &self.encoder, &self.clips_dir, self.system_audio, self.mic)
+            != (&other.buffer_mode, other.clip_secs, other.fps, other.mbps, &other.encoder, &other.clips_dir, other.system_audio, other.mic)
+    }
+
     pub fn encoders(&self) -> Vec<String> {
         if self.encoder == "auto" {
             // shortcut: no Quick Sync yet (needs QSV frames, not D3D11), add before Intel-only PCs are supported.

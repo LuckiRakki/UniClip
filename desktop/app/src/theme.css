@@ -3,7 +3,9 @@
   --bg: #05070d;
   --surface: #0b0f1a;
   --surface-2: #13182a;
+  --sidebar: #080b14;
   --line: #1b2238;
+  --line-2: #29304c;
   --text: #eceaf2;
   --text-muted: #a3a8bd;
   --text-dim: #878ca3;
@@ -11,6 +13,9 @@
   --ok: #86c2b0;
   --warn: #b9a0dc;
   --primary: linear-gradient(90deg, #c47fa0, #ffc9a3);
+  /* Space Grotesk and Inter when installed; nothing is fetched from the web. */
+  --font-title: "Space Grotesk", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-ui: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   color-scheme: dark;
 }
 
@@ -18,7 +23,7 @@ html, body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.5 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font: 14px/1.5 var(--font-ui);
 }
 
 button {
@@ -40,4 +45,41 @@ button.secondary {
 button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+button.link {
+  padding: 0;
+  color: var(--text-muted);
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+button.link:hover {
+  color: var(--text);
+}
+
+input,
+select {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

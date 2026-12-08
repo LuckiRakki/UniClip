@@ -6,6 +6,7 @@ mod audio;
 mod buffer;
 mod capture;
 mod encode;
+mod thumb;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -17,6 +18,7 @@ use std::time::{Duration, Instant};
 use buffer::{Buffer, Msg, Segment, StreamInfo};
 pub use buffer::Mode;
 pub use capture::list_windows;
+pub use thumb::thumbnail;
 use windows::Win32::Graphics::Direct3D11::*;
 
 /// Disk-mode write queue: 5 segments = 10 s of video (roadmap 1a).
