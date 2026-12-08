@@ -66,6 +66,7 @@ pub struct Buffer {
     pub seg_dir: PathBuf,
     pub out_dir: PathBuf,
     pub info: StreamInfo,
+    pub on_event: crate::OnEvent,
 }
 
 impl Buffer {
@@ -93,6 +94,7 @@ impl Buffer {
                             let bytes = seg.bytes();
                             if let Err(e) = write_segment(&path, &seg) {
                                 eprintln!("segment write failed, buffer has a gap: {e}");
+                                (self.on_event)(crate::Event::DriveBehind);
                                 continue;
                             }
                             written += bytes as u64;
@@ -114,8 +116,14 @@ impl Buffer {
                     let t = Instant::now();
                     let path = self.out_dir.join(format!("UniClip - {}.mp4", timestamp()));
                     match self.save(&held, &path) {
-                        Ok(()) => println!("clip saved: {} ({:.0} ms)", path.display(), t.elapsed().as_secs_f64() * 1000.0),
-                        Err(e) => eprintln!("clip save failed: {e}"),
+                        Ok(()) => {
+                            println!("clip saved: {} ({:.0} ms)", path.display(), t.elapsed().as_secs_f64() * 1000.0);
+                            (self.on_event)(crate::Event::Saved(path));
+                        }
+                        Err(e) => {
+                            let _ = fs::remove_file(&path);
+                            (self.on_event)(crate::Event::SaveFailed(e));
+                        }
                     }
                 }
             }

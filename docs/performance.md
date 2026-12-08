@@ -36,6 +36,9 @@ Scripts are in [`tools/bench/`](../tools/bench/). Raw CSVs go to `tools/bench/re
 | 2026-12-08 | Medal (Lucki's earlier measurement, idle) | 707 | | | | |
 | 2026-12-08 | Spike, Disk mode, desktop 1440p60, 90 s quick check (not the 30 min run) | 23 | 25 | | | |
 | 2026-12-08 | Spike, RAM mode, desktop 1440p60, 55 s quick check (mostly static screen, so a small buffer) | 35 | 39 | | | |
+| 2026-12-08 | App (Tauri shell), tray-only, Disk mode, desktop 1440p60, 15 to 40 s | 23 to 28 | 28 | | | |
+| 2026-12-08 | App with the window open (1 uniclip + 6 WebView2 processes) | 104 to 108 | 108 | | | |
+| 2026-12-08 | App after closing the window (WebView2 processes gone) | 28 | 28 | | | |
 | 2026-12-08 | Spike, Disk mode, Fortnite window 1440p60, 3 min in a match (10 s samples) | 28 | 44 | 0.3 | (counter read 0 on AMD) | 8.3 |
 
 ## FPS

@@ -1,23 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! UniClip Phase 0 capture spike. See README.md for usage.
 
-mod buffer;
-mod capture;
-mod encode;
-
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{TrySendError, sync_channel};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use buffer::{Buffer, Mode, Msg, Segment};
-use windows::Win32::Graphics::Direct3D11::*;
+use uniclip_engine::{Config, Engine, Event, Mode, Target};
 use windows::Win32::UI::Input::KeyboardAndMouse::{MOD_ALT, MOD_NOREPEAT, RegisterHotKey, VK_F10};
 use windows::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
-
-/// Disk-mode write queue: 5 segments = 10 s of video (roadmap 1a).
-const QUEUE_SEGMENTS: usize = 5;
 
 struct Args {
     window: Option<String>,
@@ -58,7 +48,7 @@ fn parse_args() -> Args {
         let mut v = || it.next().unwrap_or_else(|| usage());
         match k.as_str() {
             "--list" => {
-                for (_, t) in capture::list_windows() {
+                for (_, t) in uniclip_engine::list_windows() {
                     println!("{t}");
                 }
                 std::process::exit(0)
@@ -90,126 +80,48 @@ fn main() {
 }
 
 fn run(args: Args) -> Result<(), String> {
-    let (device, d3d) = capture::create_device().map_err(|e| format!("D3D11 device: {e}"))?;
-    let (item, name) = match &args.window {
-        Some(t) => capture::item_for_window(t).map_err(|e| e.to_string())?,
-        None => (capture::item_for_primary_monitor().map_err(|e| e.to_string())?, "primary monitor".into()),
-    };
-    let size = item.Size().map_err(|e| e.to_string())?;
-    if size.Width < 128 || size.Height < 128 {
-        return Err(format!("{name} is {}x{}: minimized or too small to capture", size.Width, size.Height));
-    }
-    let cap = capture::Capture::start(&device, &item, args.fps).map_err(|e| format!("capture: {e}"))?;
-    let mut enc = encode::Encoder::new(&device, &d3d, size.Width as u32, size.Height as u32, args.fps, args.mbps as i64 * 1_000_000, &args.encoder)?;
-
-    // Our own copy of the newest frame, re-encoded when the source sends nothing new (static screens).
-    let last = unsafe {
-        let desc = D3D11_TEXTURE2D_DESC {
-            Width: size.Width as u32,
-            Height: size.Height as u32,
-            MipLevels: 1,
-            ArraySize: 1,
-            Format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM,
-            SampleDesc: windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
-            Usage: D3D11_USAGE_DEFAULT,
-            ..Default::default()
-        };
-        let mut t = None;
-        device.CreateTexture2D(&desc, None, Some(&mut t)).map_err(|e| e.to_string())?;
-        t.unwrap()
-    };
-
-    let (tx, rx) = sync_channel::<Msg>(QUEUE_SEGMENTS);
-    let dropped = Arc::new(AtomicU64::new(0));
-    let buf = Buffer {
+    let cfg = Config {
+        target: args.window.clone().map_or(Target::PrimaryMonitor, Target::WindowTitle),
         mode: args.mode,
         clip_secs: args.clip_secs,
-        seg_dir: std::env::temp_dir().join("uniclip-spike-segments"),
+        fps: args.fps,
+        mbps: args.mbps,
+        encoder: args.encoder.clone(),
         out_dir: args.out.clone(),
-        info: enc.info(),
+        seg_dir: std::env::temp_dir().join("uniclip-spike-segments"),
     };
-    let d2 = dropped.clone();
-    std::thread::spawn(move || buf.run(rx, &d2));
-
-    let save = Arc::new(AtomicBool::new(false));
-    let s2 = save.clone();
-    std::thread::spawn(move || unsafe {
+    let engine = Arc::new(Engine::start(
+        cfg,
+        Arc::new(|e| match e {
+            Event::Saved(p) => println!("clip saved: {}", p.display()),
+            Event::SaveFailed(e) => eprintln!("clip save failed: {e}"),
+            Event::DriveBehind => eprintln!("warning: the drive can't keep up with the replay buffer; 2 s gap in the buffer"),
+            Event::Failed(e) => {
+                eprintln!("error: {e}");
+                std::process::exit(1)
+            }
+        }),
+    )?);
+    println!("UniClip spike (pid {}): capturing {} -> {}", std::process::id(), engine.description, args.out.display());
+    println!("Press Alt+F10 to save a clip, Ctrl+C to quit.");
+    if let Some(secs) = args.save_every {
+        let e = engine.clone();
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_secs(secs));
+            e.save_clip();
+        });
+    }
+    unsafe {
         // Hotkeys are delivered to the queue of the thread that registered them.
         if RegisterHotKey(None, 1, MOD_ALT | MOD_NOREPEAT, VK_F10.0 as u32).is_err() {
             eprintln!("Alt+F10 is taken by another app (Medal? GeForce/Radeon overlay?)");
-            return;
         }
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             if msg.message == WM_HOTKEY {
-                s2.store(true, Ordering::Relaxed);
+                engine.save_clip();
             }
         }
-    });
-
-    println!(
-        "UniClip spike (pid {}): capturing {name} at {}x{} {} fps, {} Mbps, {}, {:?} mode, {} s clips -> {}",
-        std::process::id(),
-        size.Width,
-        size.Height,
-        args.fps,
-        args.mbps,
-        args.encoder,
-        args.mode,
-        args.clip_secs,
-        args.out.display()
-    );
-    println!("Press Alt+F10 to save a clip, Ctrl+C to quit.");
-    if let Some(secs) = args.save_every {
-        let s3 = save.clone();
-        std::thread::spawn(move || loop {
-            std::thread::sleep(Duration::from_secs(secs));
-            s3.store(true, Ordering::Relaxed);
-        });
     }
-
-    let interval = Duration::from_secs_f64(1.0 / args.fps as f64);
-    let mut next = Instant::now();
-    let mut have_frame = false;
-    let mut cur = Segment { packets: Vec::new() };
-    let mut save_armed = false;
-    loop {
-        if let Some((_frame, tex)) = cap.next_frame() {
-            let mut desc = D3D11_TEXTURE2D_DESC::default();
-            unsafe { tex.GetDesc(&mut desc) };
-            let bx = D3D11_BOX { left: 0, top: 0, front: 0, right: desc.Width.min(size.Width as u32), bottom: desc.Height.min(size.Height as u32), back: 1 };
-            unsafe { d3d.CopySubresourceRegion(&last, 0, 0, 0, 0, &tex, 0, Some(&bx)) };
-            have_frame = true;
-        }
-        if have_frame {
-            // A save closes the current segment with a forced keyframe, so the clip ends now, not up to 2 s ago.
-            let force = save.swap(false, Ordering::Relaxed);
-            save_armed |= force;
-            enc.encode(&last, force, &mut |p| {
-                if p.key && !cur.packets.is_empty() {
-                    let seg = std::mem::replace(&mut cur, Segment { packets: Vec::new() });
-                    match tx.try_send(Msg::Segment(seg)) {
-                        Ok(()) => {}
-                        Err(TrySendError::Full(_)) => {
-                            dropped.fetch_add(1, Ordering::Relaxed);
-                            eprintln!("warning: the drive can't keep up with the replay buffer; 2 s gap in the buffer");
-                        }
-                        Err(TrySendError::Disconnected(_)) => {}
-                    }
-                    if save_armed {
-                        save_armed = false;
-                        let _ = tx.send(Msg::Save);
-                    }
-                }
-                cur.packets.push(p);
-            })?;
-        }
-        next += interval;
-        let now = Instant::now();
-        if next > now {
-            std::thread::sleep(next - now);
-        } else {
-            next = now; // fell behind: skip ticks rather than burst
-        }
-    }
+    Ok(())
 }
