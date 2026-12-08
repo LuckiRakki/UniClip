@@ -22,6 +22,50 @@ pub struct Settings {
     pub system_audio: bool,
     /// Default microphone on its own track. Off by default: nobody expects their voice in a clip.
     pub mic: bool,
+    pub hotkeys: Hotkeys,
+}
+
+/// Global hotkeys in the global-shortcut plugin's format ("alt+F10", "ctrl+shift+KeyM"); "" is unbound.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Hotkeys {
+    pub save_clip: String,
+    pub open_app: String,
+    pub pause: String,
+    pub desktop_clipping: String,
+}
+
+impl Default for Hotkeys {
+    fn default() -> Self {
+        // Defaults from the UX spec; pause and desktop clipping start unbound.
+        Self { save_clip: "alt+F10".into(), open_app: "alt+KeyU".into(), pause: String::new(), desktop_clipping: String::new() }
+    }
+}
+
+impl Hotkeys {
+    pub const ACTIONS: [&'static str; 4] = ["save_clip", "open_app", "pause", "desktop_clipping"];
+
+    pub fn get(&self, action: &str) -> Option<&String> {
+        match action {
+            "save_clip" => Some(&self.save_clip),
+            "open_app" => Some(&self.open_app),
+            "pause" => Some(&self.pause),
+            "desktop_clipping" => Some(&self.desktop_clipping),
+            _ => None,
+        }
+    }
+
+    pub fn set(&mut self, action: &str, combo: String) -> Result<(), String> {
+        let slot = match action {
+            "save_clip" => &mut self.save_clip,
+            "open_app" => &mut self.open_app,
+            "pause" => &mut self.pause,
+            "desktop_clipping" => &mut self.desktop_clipping,
+            _ => return Err(format!("unknown action {action}")),
+        };
+        *slot = combo;
+        Ok(())
+    }
 }
 
 impl Default for Settings {
@@ -36,6 +80,7 @@ impl Default for Settings {
             desktop_clipping: false,
             system_audio: true,
             mic: false,
+            hotkeys: Hotkeys::default(),
         }
     }
 }

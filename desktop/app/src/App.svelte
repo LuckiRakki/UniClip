@@ -3,11 +3,18 @@
   import { listen } from '@tauri-apps/api/event';
   import Library from './Library.svelte';
   import Settings from './Settings.svelte';
+  import Hotkeys from './Hotkeys.svelte';
   import { formatSize } from './format.js';
 
   let status = $state(null);
   let page = $state('library');
   let clips = $state([]);
+  let saveKey = $state('');
+
+  async function loadKeys() {
+    const rows = await invoke('get_hotkeys');
+    saveKey = rows.find((r) => r.action === 'save_clip')?.label ?? '';
+  }
 
   async function loadClips() {
     clips = await invoke('list_clips');
@@ -16,6 +23,7 @@
   $effect(() => {
     invoke('get_status').then((s) => (status = s));
     loadClips();
+    loadKeys();
     let lastClip = null;
     const offStatus = listen('status', (e) => {
       status = e.payload;
@@ -61,12 +69,13 @@
         </span>
       </button>
       {#if status.running}
-        <button class="save" onclick={() => invoke('save_clip')}>Save clip <kbd>Alt+F10</kbd></button>
+        <button class="save" onclick={() => invoke('save_clip')}>Save clip {#if saveKey}<kbd>{saveKey}</kbd>{/if}</button>
       {/if}
     {/if}
 
     <nav>
       <button class:active={page === 'library'} aria-current={page === 'library' ? 'page' : undefined} onclick={() => (page = 'library')}>Library</button>
+      <button class:active={page === 'hotkeys'} aria-current={page === 'hotkeys' ? 'page' : undefined} onclick={() => (page = 'hotkeys')}>Hotkeys</button>
       <button class:active={page === 'settings'} aria-current={page === 'settings' ? 'page' : undefined} onclick={() => (page = 'settings')}>Settings</button>
     </nav>
 
@@ -79,6 +88,8 @@
   <main>
     {#if page === 'library'}
       <Library {clips} {status} />
+    {:else if page === 'hotkeys'}
+      <Hotkeys onchanged={loadKeys} />
     {:else}
       <Settings onsaved={loadClips} />
     {/if}
