@@ -36,6 +36,7 @@ Scripts are in [`tools/bench/`](../tools/bench/). Raw CSVs go to `tools/bench/re
 | 2026-12-08 | Medal (Lucki's earlier measurement, idle) | 707 | | | | |
 | 2026-12-08 | Spike, Disk mode, desktop 1440p60, 90 s quick check (not the 30 min run) | 23 | 25 | | | |
 | 2026-12-08 | Spike, RAM mode, desktop 1440p60, 55 s quick check (mostly static screen, so a small buffer) | 35 | 39 | | | |
+| 2026-12-08 | Spike, Disk mode, Fortnite window 1440p60, 3 min in a match (10 s samples) | 28 | 44 | 0.3 | (counter read 0 on AMD) | 8.3 |
 
 ## FPS
 
@@ -43,3 +44,9 @@ Games (picked by Lucki, 8 Dec 2026): **Fortnite** (fast shooter, Easy Anti-Cheat
 
 | Date | Game | Setup | Frames | Avg FPS | 1% low FPS |
 |---|---|---|---|---|---|
+| 2026-12-08 | Fortnite (real match, 3 min) | No capture | 9237 | 51.3 | 26.2 |
+| 2026-12-08 | Fortnite (different match, 3 min) | UniClip Disk, 1440p60 | 9484 | 52.7 | 9.9 |
+| 2026-12-08 | Fortnite, same runs, first 140 s only | No capture | 7420 | 53.0 | 25.6 |
+| 2026-12-08 | Fortnite, same runs, first 140 s only | UniClip Disk, 1440p60 | 7775 | 55.5 | 27.3 |
+
+Notes on the first Fortnite check: two different real matches, so this is rough. Median frame time was the same (17.8 vs 17.9 ms). The UniClip run's bad 1% low comes from hitches bunched at 142 to 175 s, including one 3.2 s freeze, not from a steady pattern every 2 s (which is what a segment write or forced keyframe would look like). Without that stretch the two runs match. Repeatable scenes (Cyberpunk and RDR2 built-in benchmarks) are still to do.
