@@ -38,7 +38,7 @@ Rule of thumb: library things live in the main area, setup things live under "Se
 
 ### Orbit (home, the first tab)
 The first thing you see when the app opens: your clips floating in space like a constellation. It's built for fun browsing. The Library is still there for search and bulk work. The interaction idea is inspired by orbit-style 3D galleries; the design and code are UniClip's own.
-- **Shapes:** Galaxy (default; two spiral arms with a glowing core), Ring (a tilted orbit), Constellations (one star cluster per game, joined by dotted lines and labelled with the game's icon), Sphere, and Helix. Switching shapes morphs the clips smoothly into the new arrangement (about 1.3 s, eased).
+- **Shapes:** Constellations (default and first; one star cluster per game, joined by dotted lines and labelled with the game's icon), Galaxy (two spiral arms with a glowing core), Ring (a tilted orbit), Sphere, and Helix. Switching shapes morphs the clips smoothly into the new arrangement (about 1.3 s, eased).
 - **Moving around:** drag to orbit (left and right spins, up and down tilts), scroll or use the +/− buttons to zoom (50% to 260%), and Recenter resets the view. When idle the galaxy slowly drifts ("Drifting", toggle to "Paused"), and each clip bobs gently. Clips farther away are smaller and dimmer.
 - **Hover a clip:** it pops out into a large card that plays muted, with a progress line, its game icon, title, date and duration. The drift stops while you're hovering, and the space around the clip takes on its colors, like the ambient clip viewer. Click to open the clip.
 - **Background:** two layers of stars and soft indigo and rose nebula glows, which shift with the camera for depth.
@@ -46,6 +46,13 @@ The first thing you see when the app opens: your clips floating in space like a 
 - Uses real thumbnails and short preview clips, with only the hovered clip playing. Cards are drawn with GPU transforms; the WebGL version is a build decision.
 
 ### Library
+- **Clip Carousel** (top of the Library, above the stats strip):
+  - Shows your featured clips of **This week** or **This month**. Featured means favorites, most watched, most shared, clips with markers, and new Xbox imports.
+  - Each slide plays only its highlight (the marker moment, or the trimmed part, 6 to 10 s), then slides to the next. The current slide is large and centered, with the neighbours shrunk and dimmed at the sides, and the background glows with the clip's colors.
+  - Controls: a reason chip ("Favorite", "Shared 3 times"), a progress line, dots, ‹ › buttons, and an Auto-scroll on/off button that pauses on the current clip.
+  - Sound is muted by default. The mute button remembers your last choice the next time the carousel plays.
+  - Settings > Library: "Show Clip Carousel" removes it completely, and "Auto-scroll" sets the default.
+  - Clicking a slide opens the clip.
 - Search (Ctrl K) across title, game, tags.
 - Filter chips with live counts: All, Clips, Screenshots, Not on server, Desktop, From Xbox, From Medal. Game dropdown (icon, name, count) and sort.
 - 4-column grid on a 1440 window (auto-fills narrower). Card: 16:9 thumbnail, duration, sync badge (Synced / Local / Uploading %), title, game · date · size · source.

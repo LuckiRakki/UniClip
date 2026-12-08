@@ -118,6 +118,7 @@ _New items go here with a suggested phase and any knock-on effects. "Suggested" 
 | **Desktop clipping toggle**: clip your desktop and non-game apps, not just games | 8 Dec | P1 | Yes, new P1 item; replaces the separate "pause buffer when no game is running" option | Yes, new switch in Capture & hotkeys and the tray menu | See "Desktop clipping" below. |
 | **Game folders and game view**: clips saved in a folder per game, library sorted and filtered by game with its icon | 8 Dec | P1 (folders, game filter with icons); P2 (Games view, rename/merge, custom icons) | Yes, extends P1 game detection | Yes, game list with icons in the sidebar or Library, game icon on cards | See "Game folders" below. |
 | **Orbit**: a new first tab above Library, a 3D space "clip galaxy" you fly around; hover a clip to expand and play it | 8 Dec | P2 (after the hover-preview sprites); polish and more shapes in P5 | Yes, new P2 item | Yes, new start tab, sidebar entry above Library, settings toggle | See "Orbit" below. |
+| **Clip Carousel** at the top of Library: featured clips of the week or month, each plays its highlight then moves on | 8 Dec | P2 (with markers and hover previews) | Yes, new P2 item | Yes, new Library header component, settings | See "Clip Carousel" below. |
 | **Idea: voice recognition ("who's talking")**: name each voice once, then their face shows whenever they talk in a clip | 8 Dec | Idea, after v1.0 (P5+). Prep in P1: voice chat on its own audio track. Discord login (`identify`) could land with Rich Presence in P4 | Not yet; one small P1 prep item | Yes, later: faces on the timeline and player, a People page, Discord bot setup in Server settings, a member picker | See "Voice recognition" below. |
 
 ### Orbit (added 8 Dec 2026; was "Galaxy view")
@@ -135,6 +136,17 @@ Goal: the first thing you see when UniClip opens is a fun, space-themed way to b
   - Built for big libraries: clips are drawn as small thumbnails packed into texture atlases with GPU instancing, sharper images load only when you zoom close, and hover playback uses the preview sprites (or the one real video) rather than many videos.
   - Frame rate capped to the display's refresh rate.
 - **Web UI (P5, optional):** the same view could come to the server's web library later, off by default on phones.
+
+### Clip Carousel (added 8 Dec 2026)
+Goal: a highlight reel at the top of Library showing your best clips from this week (or month).
+
+- **Which clips are featured:** favorites first, then clips with markers, then most-watched and most-shared, from the chosen period (This week / This month toggle on the carousel). You can pin a clip to the carousel or hide it. If there aren't enough, it falls back to the newest clips. Around 5 to 10 clips.
+- **What plays:** the highlighted section of each clip: the marked moment (a few seconds around the marker), the saved trim, or the middle of the clip if neither exists. Then it slides to the next clip, and loops.
+- **Sound:** muted by default. If you unmute, the carousel remembers that and starts unmuted next time (and vice versa).
+- **Controls:** previous and next arrows, dots, click to open the clip, hover pauses. An **auto-scroll** switch on the carousel turns automatic advancing off.
+- **Settings:** Settings > Appearance > "Clip Carousel" on/off, which removes it from Library completely. Respects reduce-motion (no auto-scroll).
+- **Performance:** only one video plays at a time, the next one preloads just before it's needed, and playback stops when the window is hidden, unfocused or a game is in the foreground (same rules as Orbit). Nothing runs in tray-only mode.
+- Needs view and share counts tracked in the library database (P2).
 
 ### Idea: voice recognition (added 8 Dec 2026)
 Status: **idea, not scheduled.** Suggested for after v1.0, once the editor and server are solid.
