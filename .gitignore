@@ -39,3 +39,6 @@ go.work.sum
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Benchmark output
+tools/bench/results/
