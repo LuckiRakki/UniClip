@@ -1,0 +1,276 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Audio capture: WASAPI shared mode (loopback for game/system sound, the default mic for voice),
+//! encoded to AAC on its own thread. Each source becomes its own track in the clip.
+
+use std::ffi::CString;
+use std::ptr::null_mut;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Sender, sync_channel};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use ffmpeg_sys_next as ff;
+use windows::Win32::Media::Audio::*;
+use windows::Win32::System::Com::*;
+use windows::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
+
+use crate::buffer::{Pkt, Track, TrackKind};
+use crate::encode::av_err;
+
+const RATE: u32 = 48_000;
+const CHANNELS: usize = 2;
+const BITRATE: i64 = 160_000;
+/// A gap this long (no data from the device) is filled with silence so audio stays in sync.
+const GAP: i64 = RATE as i64 / 20;
+
+#[derive(Clone, Copy, Debug)]
+pub enum Source {
+    /// Everything the default speakers play (game, voice chat, music).
+    System,
+    Mic,
+}
+
+pub struct Audio {
+    pub track: Track,
+    thread: Option<JoinHandle<()>>,
+    stop: Arc<AtomicBool>,
+}
+
+impl Audio {
+    /// Starts capturing `source` as track `stream`; packets carry pts in samples since `t0`.
+    pub fn start(source: Source, stream: u8, t0: Instant, out: Sender<Pkt>) -> Result<Audio, String> {
+        let stop = Arc::new(AtomicBool::new(false));
+        let st = stop.clone();
+        let (ready_tx, ready_rx) = sync_channel::<Result<Track, String>>(1);
+        let thread = std::thread::Builder::new()
+            .name(format!("uniclip-audio-{source:?}"))
+            .spawn(move || {
+                unsafe {
+                    let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+                }
+                let r = run(source, stream, t0, &out, &st, &ready_tx);
+                if let Err(e) = r {
+                    let _ = ready_tx.try_send(Err(e));
+                }
+                unsafe { CoUninitialize() };
+            })
+            .map_err(|e| e.to_string())?;
+        match ready_rx.recv() {
+            Ok(Ok(track)) => Ok(Audio { track, thread: Some(thread), stop }),
+            Ok(Err(e)) => {
+                let _ = thread.join();
+                Err(format!("{source:?} audio: {e}"))
+            }
+            Err(_) => Err(format!("{source:?} audio thread exited during setup")),
+        }
+    }
+}
+
+impl Drop for Audio {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+fn qpc_secs() -> f64 {
+    let (mut c, mut f) = (0i64, 0i64);
+    unsafe {
+        let _ = QueryPerformanceCounter(&mut c);
+        let _ = QueryPerformanceFrequency(&mut f);
+    }
+    c as f64 / f as f64
+}
+
+fn run(source: Source, stream: u8, t0: Instant, out: &Sender<Pkt>, stop: &AtomicBool, ready: &std::sync::mpsc::SyncSender<Result<Track, String>>) -> Result<(), String> {
+    let e = |w: &'static str| move |err: windows::core::Error| format!("{w}: {err}");
+    let client: IAudioClient = unsafe {
+        let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(e("device list"))?;
+        let flow = match source {
+            Source::System => eRender,
+            Source::Mic => eCapture,
+        };
+        let device = devices.GetDefaultAudioEndpoint(flow, eConsole).map_err(e("no default device"))?;
+        device.Activate(CLSCTX_ALL, None).map_err(e("activate"))?
+    };
+    let fmt = WAVEFORMATEX {
+        wFormatTag: 3, // WAVE_FORMAT_IEEE_FLOAT
+        nChannels: CHANNELS as u16,
+        nSamplesPerSec: RATE,
+        nAvgBytesPerSec: RATE * 8,
+        nBlockAlign: 8,
+        wBitsPerSample: 32,
+        cbSize: 0,
+    };
+    let mut flags = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+    if let Source::System = source {
+        flags |= AUDCLNT_STREAMFLAGS_LOOPBACK;
+    }
+    let capture: IAudioCaptureClient = unsafe {
+        // 1 s of device buffer: we poll every 10 ms, so this only matters if the thread stalls.
+        client.Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 10_000_000, 0, &fmt, None).map_err(e("init"))?;
+        client.GetService().map_err(e("capture service"))?
+    };
+    let mut enc = Aac::new(stream)?;
+    unsafe { client.Start().map_err(e("start"))? };
+    ready.send(Ok(enc.track())).map_err(|e| e.to_string())?;
+
+    // Device timestamps are QPC in 100 ns units; this is t0 on that clock.
+    let t0_qpc = qpc_secs() - t0.elapsed().as_secs_f64();
+    let at = |secs: f64| ((secs - t0_qpc) * RATE as f64).round() as i64;
+    // Start the track at the current time, so it lines up with video.
+    enc.written = at(qpc_secs());
+    enc.next_pts = enc.written;
+    let mut send = |p: Pkt| {
+        let _ = out.send(p);
+    };
+    while !stop.load(Ordering::Relaxed) {
+        let mut got = false;
+        loop {
+            let n = unsafe { capture.GetNextPacketSize() }.map_err(e("packet size"))?;
+            if n == 0 {
+                break;
+            }
+            let (mut data, mut frames, mut bflags, mut qpc) = (null_mut(), 0u32, 0u32, 0u64);
+            unsafe { capture.GetBuffer(&mut data, &mut frames, &mut bflags, None, Some(&mut qpc)) }.map_err(e("get buffer"))?;
+            got = true;
+            let pos = at(qpc as f64 / 1e7);
+            if pos > enc.written + GAP {
+                enc.silence((pos - enc.written) as usize, &mut send)?;
+            }
+            // shortcut: overlap (device clock running ahead of QPC) is ignored, drift is a few ms per hour.
+            let silent = bflags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0;
+            if silent || data.is_null() {
+                enc.silence(frames as usize, &mut send)?;
+            } else {
+                let s = unsafe { std::slice::from_raw_parts(data as *const f32, frames as usize * CHANNELS) };
+                enc.push(s, &mut send)?;
+            }
+            unsafe { capture.ReleaseBuffer(frames) }.map_err(e("release buffer"))?;
+        }
+        // Loopback sends nothing while nothing plays: keep the track going with silence.
+        let now = at(qpc_secs());
+        if !got && now > enc.written + 2 * GAP {
+            enc.silence((now - GAP - enc.written) as usize, &mut send)?;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    unsafe {
+        let _ = client.Stop();
+    }
+    Ok(())
+}
+
+/// FFmpeg's native AAC encoder fed with interleaved f32 stereo.
+struct Aac {
+    ctx: *mut ff::AVCodecContext,
+    frame: *mut ff::AVFrame,
+    pkt: *mut ff::AVPacket,
+    stream: u8,
+    /// Planar samples waiting for a full 1024-sample frame.
+    pending: [Vec<f32>; CHANNELS],
+    /// Samples handed to push/silence so far (pts of the next sample), counted from t0.
+    written: i64,
+    /// pts of the next frame sent to the encoder.
+    next_pts: i64,
+}
+
+impl Aac {
+    fn new(stream: u8) -> Result<Self, String> {
+        unsafe {
+            let name = CString::new("aac").unwrap();
+            let codec = ff::avcodec_find_encoder_by_name(name.as_ptr());
+            if codec.is_null() {
+                return Err("aac encoder not in this FFmpeg build".into());
+            }
+            let ctx = ff::avcodec_alloc_context3(codec);
+            (*ctx).sample_fmt = ff::AVSampleFormat::AV_SAMPLE_FMT_FLTP;
+            (*ctx).sample_rate = RATE as i32;
+            ff::av_channel_layout_default(&mut (*ctx).ch_layout, CHANNELS as i32);
+            (*ctx).bit_rate = BITRATE;
+            (*ctx).time_base = ff::AVRational { num: 1, den: RATE as i32 };
+            (*ctx).flags |= ff::AV_CODEC_FLAG_GLOBAL_HEADER as i32;
+            let r = ff::avcodec_open2(ctx, codec, null_mut());
+            if r < 0 {
+                let mut c = ctx;
+                ff::avcodec_free_context(&mut c);
+                return Err(format!("open aac: {}", av_err(r)));
+            }
+            let frame = ff::av_frame_alloc();
+            (*frame).format = ff::AVSampleFormat::AV_SAMPLE_FMT_FLTP as i32;
+            (*frame).sample_rate = RATE as i32;
+            (*frame).nb_samples = (*ctx).frame_size;
+            ff::av_channel_layout_default(&mut (*frame).ch_layout, CHANNELS as i32);
+            ff::av_frame_get_buffer(frame, 0);
+            Ok(Aac { ctx, frame, pkt: ff::av_packet_alloc(), stream, pending: Default::default(), written: 0, next_pts: 0 })
+        }
+    }
+
+    fn track(&self) -> Track {
+        unsafe {
+            let c = &*self.ctx;
+            Track {
+                codec_id: c.codec_id,
+                kind: TrackKind::Audio { sample_rate: RATE, channels: CHANNELS as u32, frame_size: c.frame_size as u32 },
+                time_base: c.time_base,
+                extradata: std::slice::from_raw_parts(c.extradata, c.extradata_size.max(0) as usize).to_vec(),
+                bit_rate: c.bit_rate,
+            }
+        }
+    }
+
+    fn silence(&mut self, samples: usize, out: &mut impl FnMut(Pkt)) -> Result<(), String> {
+        self.push(&vec![0.0; samples * CHANNELS], out)
+    }
+
+    fn push(&mut self, interleaved: &[f32], out: &mut impl FnMut(Pkt)) -> Result<(), String> {
+        for s in interleaved.chunks_exact(CHANNELS) {
+            for (c, v) in s.iter().enumerate() {
+                self.pending[c].push(*v);
+            }
+        }
+        self.written += (interleaved.len() / CHANNELS) as i64;
+        let n = unsafe { (*self.ctx).frame_size } as usize;
+        while self.pending[0].len() >= n {
+            unsafe {
+                ff::av_frame_make_writable(self.frame);
+                for c in 0..CHANNELS {
+                    let dst = std::slice::from_raw_parts_mut(*(*self.frame).data.as_ptr().add(c) as *mut f32, n);
+                    dst.copy_from_slice(&self.pending[c][..n]);
+                    self.pending[c].drain(..n);
+                }
+                (*self.frame).pts = self.next_pts;
+                self.next_pts += n as i64;
+                let r = ff::avcodec_send_frame(self.ctx, self.frame);
+                if r < 0 {
+                    return Err(format!("aac send: {}", av_err(r)));
+                }
+                while ff::avcodec_receive_packet(self.ctx, self.pkt) == 0 {
+                    let p = &*self.pkt;
+                    out(Pkt {
+                        stream: self.stream,
+                        pts: p.pts,
+                        dts: p.dts,
+                        key: true,
+                        data: std::slice::from_raw_parts(p.data, p.size as usize).to_vec(),
+                    });
+                    ff::av_packet_unref(self.pkt);
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Drop for Aac {
+    fn drop(&mut self) {
+        unsafe {
+            ff::av_frame_free(&mut self.frame);
+            ff::av_packet_free(&mut self.pkt);
+            ff::avcodec_free_context(&mut self.ctx);
+        }
+    }
+}

@@ -126,6 +126,8 @@ fn switch_to(app: &AppHandle, source: Source) {
             out_dir: settings.clips_dir.join(&name),
             name: name.clone(),
             seg_dir: std::env::temp_dir().join("uniclip-segments"),
+            system_audio: settings.system_audio,
+            mic: settings.mic,
         };
         match Engine::start(cfg, on_engine_event(app.clone())) {
             Ok(engine) => {
