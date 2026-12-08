@@ -17,6 +17,9 @@ use ffmpeg_sys_next as ff;
 pub const SEGMENT_SECS: u32 = 2;
 
 pub struct Pkt {
+    /// Track index into [`StreamInfo::tracks`]: 0 is video, audio tracks follow.
+    pub stream: u8,
+    /// In the track's time base, counted from the engine start.
     pub pts: i64,
     pub dts: i64,
     pub key: bool,
@@ -32,15 +35,32 @@ impl Segment {
     fn bytes(&self) -> usize {
         self.packets.iter().map(|p| p.data.len()).sum()
     }
+
+    fn video_frames(&self) -> usize {
+        self.packets.iter().filter(|p| p.stream == 0).count()
+    }
 }
 
 #[derive(Clone)]
-pub struct StreamInfo {
+pub enum TrackKind {
+    Video { width: u32, height: u32, fps: u32 },
+    Audio { sample_rate: u32, channels: u32, frame_size: u32 },
+}
+
+#[derive(Clone)]
+pub struct Track {
     pub codec_id: ff::AVCodecID,
-    pub width: u32,
-    pub height: u32,
-    pub fps: u32,
+    pub kind: TrackKind,
+    pub time_base: ff::AVRational,
     pub extradata: Vec<u8>,
+    pub bit_rate: i64,
+}
+
+/// Every track the clip will have, video first.
+#[derive(Clone)]
+pub struct StreamInfo {
+    pub tracks: Vec<Track>,
+    pub fps: u32,
 }
 
 pub enum Msg {
@@ -87,7 +107,7 @@ impl Buffer {
         for msg in rx {
             match msg {
                 Msg::Segment(seg) => {
-                    let frames = seg.packets.len();
+                    let frames = seg.video_frames();
                     let item = match self.mode {
                         Mode::Ram => Held::Ram(seg),
                         Mode::Disk => {
@@ -165,11 +185,11 @@ impl Buffer {
     }
 }
 
-// Segment file: per packet [key u8][pts i64][dts i64][len u32][data].
+// Segment file: per packet [key u8][stream u8][pts i64][dts i64][len u32][data].
 fn write_segment(path: &Path, seg: &Segment) -> std::io::Result<()> {
     let mut w = BufWriter::new(File::create(path)?);
     for p in &seg.packets {
-        w.write_all(&[p.key as u8])?;
+        w.write_all(&[p.key as u8, p.stream])?;
         w.write_all(&p.pts.to_le_bytes())?;
         w.write_all(&p.dts.to_le_bytes())?;
         w.write_all(&(p.data.len() as u32).to_le_bytes())?;
@@ -183,13 +203,14 @@ fn read_segment(path: &Path) -> std::io::Result<Segment> {
     let mut packets = Vec::new();
     let mut key = [0u8; 1];
     while r.read(&mut key)? == 1 {
-        let (mut a, mut b, mut l) = ([0u8; 8], [0u8; 8], [0u8; 4]);
+        let (mut st, mut a, mut b, mut l) = ([0u8; 1], [0u8; 8], [0u8; 8], [0u8; 4]);
+        r.read_exact(&mut st)?;
         r.read_exact(&mut a)?;
         r.read_exact(&mut b)?;
         r.read_exact(&mut l)?;
         let mut data = vec![0u8; u32::from_le_bytes(l) as usize];
         r.read_exact(&mut data)?;
-        packets.push(Pkt { key: key[0] != 0, pts: i64::from_le_bytes(a), dts: i64::from_le_bytes(b), data });
+        packets.push(Pkt { key: key[0] != 0, stream: st[0], pts: i64::from_le_bytes(a), dts: i64::from_le_bytes(b), data });
     }
     Ok(Segment { packets })
 }
@@ -202,8 +223,9 @@ fn timestamp() -> String {
 /// Minimal libavformat MP4 writer for already-encoded packets.
 struct Mp4 {
     oc: *mut ff::AVFormatContext,
-    src_tb: ff::AVRational,
-    base: Option<i64>,
+    tracks: Vec<ff::AVRational>,
+    /// Clip start in seconds since engine start: the first video packet's time.
+    base: Option<f64>,
 }
 
 impl Mp4 {
@@ -215,27 +237,38 @@ impl Mp4 {
             if r < 0 {
                 return Err(format!("mp4 alloc: {}", crate::encode::av_err(r)));
             }
-            let st = ff::avformat_new_stream(oc, null_mut());
-            let par = &mut *(*st).codecpar;
-            par.codec_type = ff::AVMediaType::AVMEDIA_TYPE_VIDEO;
-            par.codec_id = info.codec_id;
-            par.width = info.width as i32;
-            par.height = info.height as i32;
-            let n = info.extradata.len();
-            par.extradata = ff::av_mallocz(n + ff::AV_INPUT_BUFFER_PADDING_SIZE as usize) as *mut u8;
-            std::ptr::copy_nonoverlapping(info.extradata.as_ptr(), par.extradata, n);
-            par.extradata_size = n as i32;
-            let src_tb = ff::AVRational { num: 1, den: info.fps as i32 };
-            (*st).time_base = src_tb;
-            (*st).avg_frame_rate = ff::AVRational { num: info.fps as i32, den: 1 };
-            let mut me = Self { oc, src_tb, base: None };
+            let me = Self { oc, tracks: info.tracks.iter().map(|t| t.time_base).collect(), base: None };
+            for t in &info.tracks {
+                let st = ff::avformat_new_stream(oc, null_mut());
+                let par = &mut *(*st).codecpar;
+                par.codec_id = t.codec_id;
+                par.bit_rate = t.bit_rate;
+                match t.kind {
+                    TrackKind::Video { width, height, fps } => {
+                        par.codec_type = ff::AVMediaType::AVMEDIA_TYPE_VIDEO;
+                        par.width = width as i32;
+                        par.height = height as i32;
+                        (*st).avg_frame_rate = ff::AVRational { num: fps as i32, den: 1 };
+                    }
+                    TrackKind::Audio { sample_rate, channels, frame_size } => {
+                        par.codec_type = ff::AVMediaType::AVMEDIA_TYPE_AUDIO;
+                        par.sample_rate = sample_rate as i32;
+                        par.frame_size = frame_size as i32;
+                        ff::av_channel_layout_default(&mut par.ch_layout, channels as i32);
+                    }
+                }
+                let n = t.extradata.len();
+                par.extradata = ff::av_mallocz(n + ff::AV_INPUT_BUFFER_PADDING_SIZE as usize) as *mut u8;
+                std::ptr::copy_nonoverlapping(t.extradata.as_ptr(), par.extradata, n);
+                par.extradata_size = n as i32;
+                (*st).time_base = t.time_base;
+            }
             let r = ff::avio_open(&mut (*oc).pb, cpath.as_ptr(), ff::AVIO_FLAG_WRITE as i32);
             if r < 0 {
                 return Err(format!("open {}: {}", path.display(), crate::encode::av_err(r)));
             }
             let r = ff::avformat_write_header(oc, null_mut());
             if r < 0 {
-                me.finish_inner(false);
                 return Err(format!("mp4 header: {}", crate::encode::av_err(r)));
             }
             Ok(me)
@@ -244,18 +277,28 @@ impl Mp4 {
 
     fn write(&mut self, seg: &Segment) -> Result<(), String> {
         unsafe {
-            let st = *(*self.oc).streams;
             for p in &seg.packets {
-                let base = *self.base.get_or_insert(p.dts.min(p.pts));
+                let tb = self.tracks[p.stream as usize];
+                let secs = |ts: i64| ts as f64 * tb.num as f64 / tb.den as f64;
+                if self.base.is_none() {
+                    if p.stream != 0 {
+                        continue; // the clip starts at the first video keyframe
+                    }
+                    self.base = Some(secs(p.dts.min(p.pts)));
+                }
+                let offset = (self.base.unwrap() * tb.den as f64 / tb.num as f64).round() as i64;
+                if p.stream != 0 && p.pts < offset {
+                    continue; // audio from before the clip's first frame
+                }
+                let st = *(*self.oc).streams.add(p.stream as usize);
                 let mut pkt = ff::av_packet_alloc();
                 ff::av_new_packet(pkt, p.data.len() as i32);
                 std::ptr::copy_nonoverlapping(p.data.as_ptr(), (*pkt).data, p.data.len());
-                (*pkt).pts = p.pts - base;
-                (*pkt).dts = p.dts - base;
-                (*pkt).duration = 1;
+                (*pkt).pts = p.pts - offset;
+                (*pkt).dts = p.dts - offset;
                 (*pkt).flags = if p.key { ff::AV_PKT_FLAG_KEY as i32 } else { 0 };
-                (*pkt).stream_index = 0;
-                ff::av_packet_rescale_ts(pkt, self.src_tb, (*st).time_base);
+                (*pkt).stream_index = p.stream as i32;
+                ff::av_packet_rescale_ts(pkt, tb, (*st).time_base);
                 let r = ff::av_interleaved_write_frame(self.oc, pkt);
                 ff::av_packet_free(&mut pkt);
                 if r < 0 {
@@ -299,8 +342,8 @@ mod tests {
         let path = std::env::temp_dir().join("uniclip-seg-test.seg");
         let seg = Segment {
             packets: vec![
-                Pkt { key: true, pts: 0, dts: -1, data: vec![1, 2, 3] },
-                Pkt { key: false, pts: 1, dts: 0, data: vec![] },
+                Pkt { key: true, stream: 0, pts: 0, dts: -1, data: vec![1, 2, 3] },
+                Pkt { key: false, stream: 2, pts: 1, dts: 0, data: vec![] },
             ],
         };
         write_segment(&path, &seg).unwrap();
@@ -308,6 +351,7 @@ mod tests {
         let _ = fs::remove_file(&path);
         assert_eq!(back.packets.len(), 2);
         assert!(back.packets[0].key && !back.packets[1].key);
+        assert_eq!((back.packets[0].stream, back.packets[1].stream), (0, 2));
         assert_eq!((back.packets[0].dts, back.packets[1].pts), (-1, 1));
         assert_eq!(back.packets[0].data, vec![1, 2, 3]);
     }

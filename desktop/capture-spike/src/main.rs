@@ -90,6 +90,8 @@ fn run(args: Args) -> Result<(), String> {
         out_dir: args.out.clone(),
         name: "UniClip".into(),
         seg_dir: std::env::temp_dir().join("uniclip-spike-segments"),
+        system_audio: true,
+        mic: true,
     };
     let engine = Arc::new(Engine::start(
         cfg,

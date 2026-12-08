@@ -28,5 +28,6 @@ Use `npx tauri build`, not plain `cargo build`: only the Tauri CLI switches the 
 - With no game running the buffer is off, unless **Desktop clipping** is on in the tray menu. Then it captures the main monitor and switches to a game when one starts.
 - Alt+F10 or the tray's **Save clip** saves the last 30 s to `Videos\UniClip\<Game>\<Game> - date time.mp4` (desktop clips go to `Videos\UniClip\Desktop`), and a Windows notification says it's saved. Switching between desktop and a game starts a fresh buffer.
 - Clicking the tray icon opens the window. Closing the window destroys it and its WebView2 processes, so tray-only idle carries no browser engine (about 23 MB in total with the buffer running).
+- Clips have separate audio tracks: track 1 is game and system sound (what the default speakers play), track 2 is the default mic. Mic is off by default (`"mic": true` in settings turns it on). Editors like DaVinci Resolve or Premiere show each track on its own; most players only play track 1.
 - Tray menu: Save clip, Pause buffer, Desktop clipping, Start with Windows, Open UniClip, Quit.
-- Settings live in `%APPDATA%\app.uniclip.desktop\settings.json` (buffer mode, clip length, fps, bitrate, encoder, clips folder, desktop clipping). Restart the app after editing; a Settings screen comes later.
+- Settings live in `%APPDATA%\app.uniclip.desktop\settings.json` (buffer mode, clip length, fps, bitrate, encoder, clips folder, desktop clipping, system_audio, mic). Restart the app after editing; a Settings screen comes later.

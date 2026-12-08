@@ -2,6 +2,7 @@
 //! UniClip capture engine: WGC capture -> GPU encode -> disk/RAM replay buffer -> MP4 on demand.
 //! Runs on its own threads; the app talks to it through [`Engine`].
 
+mod audio;
 mod buffer;
 mod capture;
 mod encode;
@@ -9,11 +10,11 @@ mod encode;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{TrySendError, sync_channel};
+use std::sync::mpsc::{TrySendError, channel, sync_channel};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use buffer::{Buffer, Msg, Segment};
+use buffer::{Buffer, Msg, Segment, StreamInfo};
 pub use buffer::Mode;
 pub use capture::list_windows;
 use windows::Win32::Graphics::Direct3D11::*;
@@ -42,6 +43,10 @@ pub struct Config {
     /// Clip file name prefix ("Fortnite", "Desktop").
     pub name: String,
     pub seg_dir: PathBuf,
+    /// Record what the default speakers play as its own track.
+    pub system_audio: bool,
+    /// Record the default microphone as its own track.
+    pub mic: bool,
 }
 
 #[derive(Debug)]
@@ -146,13 +151,35 @@ fn run(cfg: Config, save: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::s
         t.unwrap()
     };
 
+    // Every track's timestamps count from here, so audio and video line up.
+    let t0 = Instant::now();
+    let (atx, arx) = channel();
+    let mut tracks = vec![enc.track()];
+    let mut audio = Vec::new();
+    let mut audio_note = String::new();
+    for (on, src) in [(cfg.system_audio, audio::Source::System), (cfg.mic, audio::Source::Mic)] {
+        if !on {
+            continue;
+        }
+        match audio::Audio::start(src, tracks.len() as u8, t0, atx.clone()) {
+            Ok(a) => {
+                tracks.push(a.track.clone());
+                audio.push(a);
+            }
+            // A missing mic shouldn't stop video capture.
+            Err(e) => audio_note += &format!(", {e}"),
+        }
+    }
+    drop(atx);
+    let info = StreamInfo { tracks, fps: cfg.fps };
+
     let (tx, rx) = sync_channel::<Msg>(QUEUE_SEGMENTS);
     let dropped = Arc::new(AtomicU64::new(0));
-    let buf = Buffer { mode: cfg.mode, clip_secs: cfg.clip_secs, seg_dir: cfg.seg_dir.clone(), out_dir: cfg.out_dir.clone(), name: cfg.name.clone(), info: enc.info(), on_event: on_event.clone() };
+    let buf = Buffer { mode: cfg.mode, clip_secs: cfg.clip_secs, seg_dir: cfg.seg_dir.clone(), out_dir: cfg.out_dir.clone(), name: cfg.name.clone(), info, on_event: on_event.clone() };
     let d2 = dropped.clone();
     let buf_thread = std::thread::Builder::new().name("uniclip-buffer".into()).spawn(move || buf.run(rx, &d2)).map_err(|e| e.to_string())?;
 
-    let description = format!("{name} at {}x{} {} fps, {} Mbps, {}, {:?} mode, {} s clips", size.Width, size.Height, cfg.fps, cfg.mbps, cfg.encoder, cfg.mode, cfg.clip_secs);
+    let description = format!("{name} at {}x{} {} fps, {} Mbps, {}, {:?} mode, {} s clips, {} audio track(s){audio_note}", size.Width, size.Height, cfg.fps, cfg.mbps, cfg.encoder, cfg.mode, cfg.clip_secs, audio.len());
     let _ = ready.send(Ok(description));
 
     let interval = Duration::from_secs_f64(1.0 / cfg.fps as f64);
@@ -173,7 +200,9 @@ fn run(cfg: Config, save: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::s
             // A save closes the current segment with a forced keyframe, so the clip ends now, not up to 2 s ago.
             let force = save.swap(false, Ordering::Relaxed);
             save_armed |= force;
-            let r = enc.encode(&last, force, &mut |p| {
+            cur.packets.extend(arx.try_iter());
+            let pts = (t0.elapsed().as_secs_f64() * cfg.fps as f64).round() as i64;
+            let r = enc.encode(&last, pts, force, &mut |p| {
                 if p.key && !cur.packets.is_empty() {
                     let seg = std::mem::replace(&mut cur, Segment { packets: Vec::new() });
                     match tx.try_send(Msg::Segment(seg)) {
@@ -204,6 +233,7 @@ fn run(cfg: Config, save: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::s
             next = now; // fell behind: skip ticks rather than burst
         }
     }
+    drop(audio); // stops and joins the audio threads
     drop(tx); // ends the buffer thread, which deletes the segment folder
     let _ = buf_thread.join();
     result

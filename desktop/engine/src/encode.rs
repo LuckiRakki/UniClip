@@ -9,7 +9,7 @@ use ffmpeg_sys_next as ff;
 use windows::Win32::Graphics::Direct3D11::*;
 use windows::core::Interface;
 
-use crate::buffer::{Pkt, StreamInfo};
+use crate::buffer::{Pkt, Track, TrackKind};
 
 pub fn av_err(code: i32) -> String {
     let mut buf = [0i8; 128];
@@ -31,7 +31,8 @@ pub struct Encoder {
     width: u32,
     height: u32,
     fps: u32,
-    next_pts: i64,
+    last_pts: i64,
+    next_key: i64,
     gop: i64,
 }
 
@@ -100,25 +101,28 @@ impl Encoder {
             }
             check(ff::avcodec_open2(ctx, codec, null_mut()), &format!("opening {name} at {width}x{height}"))?;
 
-            Ok(Self { ctx, frames_ref, device_ref, pkt: ff::av_packet_alloc(), d3d: d3d.clone(), width, height, fps, next_pts: 0, gop: (*ctx).gop_size as i64 })
+            Ok(Self { ctx, frames_ref, device_ref, pkt: ff::av_packet_alloc(), d3d: d3d.clone(), width, height, fps, last_pts: -1, next_key: 0, gop: (*ctx).gop_size as i64 })
         }
     }
 
-    pub fn info(&self) -> StreamInfo {
+    pub fn track(&self) -> Track {
         unsafe {
             let c = &*self.ctx;
-            StreamInfo {
+            Track {
                 codec_id: c.codec_id,
-                width: self.width,
-                height: self.height,
-                fps: self.fps,
+                kind: TrackKind::Video { width: self.width, height: self.height, fps: self.fps },
+                time_base: c.time_base,
                 extradata: std::slice::from_raw_parts(c.extradata, c.extradata_size.max(0) as usize).to_vec(),
+                bit_rate: c.bit_rate,
             }
         }
     }
 
     /// Copy `src` into a pooled encoder texture (GPU to GPU) and encode it.
-    pub fn encode(&mut self, src: &ID3D11Texture2D, force_key: bool, out: &mut impl FnMut(Pkt)) -> Result<(), String> {
+    /// `pts` is in frames since the engine started (wall clock); bumped by one if it would repeat.
+    pub fn encode(&mut self, src: &ID3D11Texture2D, pts: i64, force_key: bool, out: &mut impl FnMut(Pkt)) -> Result<(), String> {
+        let pts = pts.max(self.last_pts + 1);
+        self.last_pts = pts;
         unsafe {
             let frame = ff::av_frame_alloc();
             let r = (|| {
@@ -132,12 +136,12 @@ impl Encoder {
                 let bx = D3D11_BOX { left: 0, top: 0, front: 0, right: desc.Width.min(self.width), bottom: desc.Height.min(self.height), back: 1 };
                 self.d3d.CopySubresourceRegion(dst, index, 0, 0, 0, src, 0, Some(&bx));
 
-                (*frame).pts = self.next_pts;
+                (*frame).pts = pts;
                 // Some encoders (AMF with D3D11 input) ignore gop_size, so we force every segment start.
-                if force_key || self.next_pts % self.gop == 0 {
+                if force_key || pts >= self.next_key {
                     (*frame).pict_type = ff::AVPictureType::AV_PICTURE_TYPE_I;
+                    self.next_key = pts + self.gop;
                 }
-                self.next_pts += 1;
                 check(ff::avcodec_send_frame(self.ctx, frame), "send_frame")?;
                 self.drain(out)
             })();
@@ -157,6 +161,7 @@ impl Encoder {
                 check(r, "receive_packet")?;
                 let p = &*self.pkt;
                 out(Pkt {
+                    stream: 0,
                     pts: p.pts,
                     dts: p.dts,
                     key: p.flags & ff::AV_PKT_FLAG_KEY as i32 != 0,
