@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Web viewer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#05070d}
+button,input{font-family:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #e2b4a6;outline-offset:2px}
+.card{transition:transform .18s ease}
+.card:hover{transform:translateY(-3px)}
+@media (prefers-reduced-motion: reduce){.card{transition:none}.card:hover{transform:none}}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: radial-gradient(ellipse 50% 260px at 80% 0%, rgba(196,127,160,.16), transparent 75%), radial-gradient(ellipse 40% 240px at 25% 0%, rgba(127,141,224,.12), transparent 75%), #05070d; font-family: Inter, system-ui, sans-serif; color: #eceaf2">
+  <header style="position: sticky; top: 0; z-index: 2; background: rgba(5,7,13,.92); border-bottom: 1px solid #141a2d">
+    <div style="max-width: 1360px; margin: 0 auto; padding: 0 24px; min-height: 64px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap">
+      <span style="display: flex; align-items: center; gap: 10px">
+        <img src="/_blob/cbc200a78938a5505b7141bc958d2f78" alt="" style="width: 28px; height: 28px">
+        <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 18px">UniClip</span>
+        <span style="font-size: 12px; color: #a3a8bd; padding: 2px 8px; border-radius: 6px; border: 1px solid #29304c">clips.home.lan</span>
+      </span>
+      <nav aria-label="Web" style="display: flex; gap: 4px; flex-wrap: wrap">
+        <a href="Web.dc.html" style="height: 36px; padding: 0 12px; border-radius: 8px; background: #1b2238; color: #fff; text-decoration: none; font-size: 14px; display: flex; align-items: center">Library</a>
+        <a href="Web.dc.html" style="height: 36px; padding: 0 12px; border-radius: 8px; color: #a3a8bd; text-decoration: none; font-size: 14px; display: flex; align-items: center">Collections</a>
+        <a href="Web.dc.html" style="height: 36px; padding: 0 12px; border-radius: 8px; color: #a3a8bd; text-decoration: none; font-size: 14px; display: flex; align-items: center">Shared links</a>
+        <a href="Server.dc.html" style="height: 36px; padding: 0 12px; border-radius: 8px; color: #a3a8bd; text-decoration: none; font-size: 14px; display: flex; align-items: center">Server settings</a>
+      </nav>
+      <label for="web-search" style="flex: 1 1 240px; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-radius: 10px; background: #0e1220; border: 1px solid #1f263e">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#878ca3" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+        <input id="web-search" placeholder="Search clips" style="flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: #eceaf2; font: 16px Inter, sans-serif">
+      </label>
+    </div>
+  </header>
+
+  <div style="max-width: 1360px; margin: 0 auto; padding: 28px 24px 64px; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap">
+      <div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 4px">
+        <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 32px; line-height: 1.05; font-weight: 600; letter-spacing: -0.02em">Library</h1>
+        <span style="font-size: 14px; color: #a3a8bd">Same library as the desktop app, from any browser. Watch, trim, download or share a link.</span>
+      </div>
+      <button style="height: 40px; padding: 0 16px; border-radius: 10px; background: #0e1220; border: 1px solid #1f263e; color: #eceaf2; font-size: 14px">Upload</button>
+    </div>
+
+    <div style="display: flex; gap: 8px; flex-wrap: wrap">
+      <sc-for list="{{chips}}" as="ch" hint-placeholder-count="4">
+        <button onClick="{{ch.pick}}" style="height: 34px; padding: 0 14px; border-radius: 17px; font-size: 14px; font-weight: 500; border: 1px solid {{ch.border}}; background: {{ch.bg}}; color: {{ch.fg}}">{{ch.label}}</button>
+      </sc-for>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 24px 20px">
+      <sc-for list="{{clips}}" as="c" hint-placeholder-count="8">
+        <a href="Clip.dc.html" class="card" style="display: flex; flex-direction: column; gap: 10px; text-decoration: none; color: #eceaf2">
+          <div style="position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: {{c.thumb}}">
+            <span style="position: absolute; left: 12px; bottom: 10px; font-family: 'Space Grotesk', sans-serif; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.55)">{{c.game}}</span>
+            <span style="position: absolute; right: 8px; bottom: 8px; height: 22px; padding: 0 7px; border-radius: 6px; background: rgba(5,7,13,.85); font-size: 12px; font-weight: 600; display: flex; align-items: center">{{c.dur}}</span>
+          </div>
+          <span style="display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.title}}</span>
+            <span style="font-size: 13px; color: #a3a8bd">{{c.meta}}</span>
+          </span>
+        </a>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { f: 'all' };
+  }
+  renderVals() {
+    const data = [
+      ['Triple down at Fragment East', 'Apex Legends', 'Today', '0:30', 18, 'pc'],
+      ['Ceiling shot overtime winner', 'Rocket League', 'Today', '0:20', 205, 'pc'],
+      ['Malenia, finally', 'Elden Ring', 'Yesterday', '2:00', 42, 'pc'],
+      ['Overkill on Streets', 'Halo Infinite', 'Yesterday', '0:30', 140, 'xbox'],
+      ['Sunset over Tierra Prospera', 'Forza Horizon 5', 'Yesterday', 'PNG', 28, 'xbox'],
+      ['Ace with the Sheriff', 'Valorant', 'Mon', '0:38', 330, 'pc'],
+      ['Squad wipe with Wraith', 'Apex Legends', 'Sun', '0:30', 8, 'pc'],
+      ['Grapple across the map', 'Halo Infinite', 'Sat', '0:25', 160, 'xbox'],
+    ].map(([title, game, when, dur, h, src]) => ({
+      title, game, dur, src,
+      meta: game + ' · ' + when + (src === 'xbox' ? ' · Xbox' : ''),
+      thumb: 'linear-gradient(150deg, hsl(' + h + ' 20% 30%), hsl(' + ((h + 40) % 360) + ' 24% 13%))',
+    }));
+    const tests = { all: () => true, clips: (d) => d.dur !== 'PNG', shots: (d) => d.dur === 'PNG', xbox: (d) => d.src === 'xbox' };
+    const chips = [['all', 'All'], ['clips', 'Clips'], ['shots', 'Screenshots'], ['xbox', 'From Xbox']].map(([id, label]) => {
+      const on = id === this.state.f;
+      return { label, pick: () => this.setState({ f: id }), bg: on ? '#eceaf2' : 'transparent', fg: on ? '#05070d' : '#cacde0', border: on ? '#eceaf2' : '#29304c' };
+    });
+    return { chips, clips: data.filter(tests[this.state.f]) };
+  }
+}
+</script>
+</body>
+</html>

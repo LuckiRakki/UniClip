@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid #e2b4a6;outline-offset:2px}
+.stage{cursor:grab;user-select:none}
+.stage.dragging{cursor:grabbing}
+.stars{animation:twinkle 6s ease-in-out infinite alternate}
+.stars2{animation:twinkle 9s ease-in-out infinite alternate-reverse}
+@keyframes twinkle{from{opacity:.55}to{opacity:1}}
+.neb{animation:drift 40s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate(40px,-25px) scale(1.08)}}
+.card{position:absolute;border-radius:6px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,.45);transition:box-shadow .2s ease}
+.card:hover{box-shadow:0 0 0 1.5px #ffc9a3,0 0 24px rgba(255,201,163,.5)}
+.pop{animation:pop .28s cubic-bezier(.2,.9,.3,1.25)}
+@keyframes pop{from{opacity:.4;transform:translate(-50%,-50%) scale(.45)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.video{background-size:220% 220%;animation:pan 5s ease-in-out infinite alternate}
+@keyframes pan{from{background-position:0% 30%}to{background-position:100% 70%}}
+.playhead{animation:play 6s linear infinite}
+@keyframes play{from{width:0}to{width:100%}}
+.seg button{transition:background .15s ease,color .15s ease}
+@media (prefers-reduced-motion: reduce){.stars,.stars2,.neb,.video,.playhead,.pop{animation:none}}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #03040a; font-family: Inter, system-ui, sans-serif; color: #eceaf2; overflow: hidden">
+  <dc-import name="Sidebar" active="orbit" hint-size="232px,900px"></dc-import>
+
+  <main class="{{stageCls}}" onMouseDown="{{dragStart}}" onMouseMove="{{dragMove}}" onMouseUp="{{dragEnd}}" onMouseLeave="{{dragEnd}}" onWheel="{{wheel}}" style="flex: 1; min-width: 0; position: relative; overflow: hidden; background: #03040a">
+    <div aria-hidden="true" class="neb" style="position: absolute; inset: -80px; background: radial-gradient(ellipse 40% 32% at {{nebA}}, rgba(127,141,224,.22), transparent 70%), radial-gradient(ellipse 34% 26% at {{nebB}}, rgba(196,127,160,.2), transparent 70%), radial-gradient(ellipse 60% 40% at 50% 55%, rgba(26,31,90,.35), transparent 75%)"></div>
+    <div aria-hidden="true" class="stars" style="position: absolute; inset: 0; background-position: {{starPos}}; background-image: radial-gradient(1px 1px at 40px 60px, #fff, transparent), radial-gradient(1px 1px at 210px 140px, rgba(255,255,255,.8), transparent), radial-gradient(1.5px 1.5px at 330px 40px, #ffc9a3, transparent), radial-gradient(1px 1px at 470px 210px, rgba(255,255,255,.7), transparent), radial-gradient(1px 1px at 120px 260px, rgba(214,217,255,.9), transparent), radial-gradient(1px 1px at 560px 90px, rgba(255,255,255,.6), transparent); background-size: 600px 300px"></div>
+    <div aria-hidden="true" class="stars2" style="position: absolute; inset: 0; background-position: {{starPos2}}; background-image: radial-gradient(1px 1px at 90px 30px, rgba(255,255,255,.5), transparent), radial-gradient(1px 1px at 300px 170px, rgba(214,217,255,.6), transparent), radial-gradient(1.5px 1.5px at 420px 260px, rgba(255,255,255,.7), transparent), radial-gradient(1px 1px at 180px 210px, rgba(255,201,163,.6), transparent); background-size: 480px 290px"></div>
+    <div aria-hidden="true" style="position: absolute; inset: 0; background: {{ambient}}; transition: background 0.8s ease; pointer-events: none"></div>
+
+    <div aria-hidden="true" style="position: absolute; left: {{core.x}}px; top: {{core.y}}px; width: {{core.w}}px; height: {{core.h}}px; transform: translate(-50%,-50%); border-radius: 50%; background: radial-gradient(ellipse, rgba(255,240,228,.55), rgba(255,201,163,.25) 25%, rgba(196,127,160,.12) 50%, transparent 72%); opacity: {{core.o}}; pointer-events: none; z-index: 150"></div>
+    <svg aria-hidden="true" width="1208" height="900" style="position: absolute; inset: 0; pointer-events: none; opacity: {{lineOp}}">
+      <sc-for list="{{lines}}" as="l" hint-placeholder-count="0">
+        <line x1="{{l.x1}}" y1="{{l.y1}}" x2="{{l.x2}}" y2="{{l.y2}}" stroke="rgba(214,217,255,.35)" stroke-width="1" stroke-dasharray="3 4"></line>
+      </sc-for>
+    </svg>
+
+    <sc-for list="{{cards}}" as="c" hint-placeholder-count="40">
+      <div class="card" onMouseEnter="{{c.enter}}" style="left: {{c.x}}px; top: {{c.y}}px; width: {{c.w}}px; height: {{c.h}}px; z-index: {{c.z}}; opacity: {{c.o}}; transform: translate(-50%,-50%); background: {{c.thumb}}"></div>
+    </sc-for>
+
+    <sc-for list="{{labels}}" as="g" hint-placeholder-count="0">
+      <span style="position: absolute; left: {{g.x}}px; top: {{g.y}}px; transform: translate(-50%,-50%); z-index: 2000; display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 4px; border-radius: 10px; background: rgba(5,7,13,.6); font-size: 12px; font-weight: 600; letter-spacing: .02em; color: #d6d9ff; opacity: {{g.o}}; pointer-events: none; white-space: nowrap"><span style="width: 16px; height: 16px; border-radius: 4px; background: {{g.icon}}; font: 700 8px Inter, sans-serif; display: flex; align-items: center; justify-content: center; color: #fff">{{g.ab}}</span>{{g.name}}</span>
+    </sc-for>
+
+    <sc-if value="{{hasHover}}" hint-placeholder-val="{{false}}">
+      <a href="Clip.dc.html" class="pop" onMouseLeave="{{leave}}" style="position: absolute; left: {{hv.x}}px; top: {{hv.y}}px; width: 340px; transform: translate(-50%,-50%); z-index: 9999; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: #0b0f1a; border: 1px solid rgba(255,201,163,.55); box-shadow: 0 24px 60px rgba(0,0,0,.7), 0 0 50px {{hv.glow}}; color: #eceaf2; text-decoration: none">
+        <div class="video" style="position: relative; aspect-ratio: 16 / 9; background-image: {{hv.video}}">
+          <span style="position: absolute; top: 8px; left: 8px; display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(5,7,13,.72); font-size: 11px; font-weight: 600"><span style="width: 6px; height: 6px; border-radius: 50%; background: #ffc9a3"></span>Playing · muted</span>
+          <span style="position: absolute; right: 8px; bottom: 10px; height: 20px; padding: 0 6px; border-radius: 5px; background: rgba(5,7,13,.8); font-size: 11px; font-weight: 600; display: flex; align-items: center">{{hv.dur}}</span>
+          <span style="position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.15)"><i class="playhead" style="display: block; height: 100%; background: linear-gradient(90deg, #c47fa0, #ffc9a3)"></i></span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px">
+          <span style="flex: none; width: 26px; height: 26px; border-radius: 7px; background: {{hv.icon}}; font: 700 10px Inter, sans-serif; display: flex; align-items: center; justify-content: center; color: #fff">{{hv.ab}}</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{hv.title}}</span><span style="font-size: 12px; color: #a3a8bd">{{hv.meta}}</span></span>
+          <span style="font-size: 12px; color: #e2b4a6; white-space: nowrap">Open ›</span>
+        </div>
+      </a>
+    </sc-if>
+
+    <div style="position: absolute; top: 20px; left: 24px; right: 24px; display: flex; align-items: center; gap: 12px; z-index: 10000; pointer-events: none">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 28px; line-height: 1.05; font-weight: 600; letter-spacing: -0.02em">Orbit</h1>
+        <span style="font-size: 13px; color: #a3a8bd">{{sub}}</span>
+      </div>
+      <div style="flex: 1"></div>
+      <div class="seg" role="radiogroup" aria-label="Shape" style="display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(11,15,26,.75); border: 1px solid #1b2238; backdrop-filter: blur(8px); pointer-events: auto">
+        <sc-for list="{{shapes}}" as="s" hint-placeholder-count="5">
+          <button role="radio" aria-checked="{{s.on}}" onClick="{{s.pick}}" style="height: 32px; padding: 0 12px; border-radius: 8px; border: 0; background: {{s.bg}}; color: {{s.fg}}; font-size: 13px; font-weight: 500">{{s.label}}</button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="position: absolute; right: 24px; bottom: 24px; z-index: 10000; display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 12px; background: rgba(11,15,26,.75); border: 1px solid #1b2238; backdrop-filter: blur(8px)">
+      <button onClick="{{zoomOut}}" aria-label="Zoom out" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: #151b2f; color: #eceaf2; font-size: 18px">−</button>
+      <span style="width: 48px; text-align: center; font-size: 13px; color: #cacde0">{{zoomLabel}}</span>
+      <button onClick="{{zoomIn}}" aria-label="Zoom in" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: #151b2f; color: #eceaf2; font-size: 18px">+</button>
+      <span style="width: 1px; height: 20px; background: #232a42"></span>
+      <button onClick="{{toggleSpin}}" aria-pressed="{{spin}}" style="height: 32px; padding: 0 10px; border-radius: 8px; border: 0; background: {{spinBg}}; color: {{spinFg}}; font-size: 13px">{{spinLabel}}</button>
+      <button onClick="{{recenter}}" style="height: 32px; padding: 0 10px; border-radius: 8px; border: 0; background: #151b2f; color: #eceaf2; font-size: 13px">Recenter</button>
+    </div>
+
+    <div style="position: absolute; left: 24px; bottom: 24px; z-index: 10000; display: flex; align-items: center; gap: 10px">
+      <span style="font-size: 12px; color: #878ca3">Drag to orbit · scroll to zoom · hover a clip to play it</span>
+      <a href="Library.dc.html" style="height: 32px; padding: 0 12px; border-radius: 8px; background: rgba(11,15,26,.75); border: 1px solid #1b2238; color: #eceaf2; font-size: 13px; display: flex; align-items: center; text-decoration: none">Open Library</a>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"animated":{"editor":"enum","options":["on","off"],"default":"on"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { t: 0, yaw: 0.4, pitch: null, zoom: 1, shape: 'constellations', prev: 'constellations', morph: 1, hover: null, spin: true, drag: null };
+  }
+  componentWillUnmount() { clearInterval(this.timer); }
+  tick() {
+    const st = this.state;
+    const dt = 0.033;
+    const speed = st.spin && !st.drag ? (st.hover ? 0 : 0.09) : 0;
+    this.setState({ t: st.t + dt, yaw: st.yaw + speed * dt, morph: Math.min(1, st.morph + dt / 1.3) });
+  }
+  renderVals() {
+    const animated = (this.props.animated ?? 'on') !== 'off';
+    if (animated && !this.timer) this.timer = setInterval(() => this.tick(), 33);
+    if (!animated && this.timer) { clearInterval(this.timer); this.timer = null; }
+    const st = this.state;
+    const W = 1208, H = 900, cx = W / 2, cy = H / 2 + 30, R = 330;
+    const games = [
+      ['Apex Legends', 8, 'AL'], ['Valorant', 350, 'VA'], ['Rocket League', 205, 'RL'], ['Elden Ring', 42, 'ER'],
+      ['Halo Infinite', 140, 'HI'], ['Minecraft', 110, 'MC'], ['Fortnite', 280, 'FN'], ['Desktop', 230, 'DT'],
+    ];
+    const titles = ['Triple down at Fragment East', 'Clutch 1v4 on Ascent', 'Ceiling shot winner', 'Malenia, finally', 'Overkill on Streets', 'Base tour', 'Ace with the Sheriff', 'Squad wipe', 'Flip reset fail', 'Grapple across the map', 'Victory royale', '1v3 retake on Bind', 'No-scope off the zipline', 'Last second save', 'Parry into riposte', 'Creeper jump scare'];
+    const rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const N = 64;
+    const clips = Array.from({ length: N }, (_, i) => {
+      const gi = Math.floor(rnd(i, 1) * games.length) % games.length;
+      const g = games[gi];
+      const h = (g[1] + Math.floor(rnd(i, 2) * 50) - 25 + 360) % 360;
+      return { i, gi, game: g[0], gh: g[1], ab: g[2], h, title: titles[i % titles.length], dur: '0:' + String(15 + Math.floor(rnd(i, 3) * 45)).padStart(2, '0'), when: ['Today', 'Yesterday', 'Mon', 'Sun', 'Last week'][i % 5] };
+    });
+    const byGame = games.map((_, gi) => clips.filter((c) => c.gi === gi));
+    const shapes = {
+      ring: { pitch: 0.38, pt: (c) => { const a = (c.i / N) * Math.PI * 2; const r = 1.4 + (rnd(c.i, 4) - 0.5) * 0.08; return [r * Math.cos(a), (rnd(c.i, 5) - 0.5) * 0.06, r * Math.sin(a)]; } },
+      galaxy: { pitch: 1.0, pt: (c) => { const t = Math.floor(c.i / 2) / (N / 2); const arm = c.i % 2; const a = t * Math.PI * 2.6 + arm * Math.PI; const r = 0.1 + 1.3 * Math.pow(t, 0.8) + (rnd(c.i, 4) - 0.5) * 0.05; return [r * Math.cos(a), (rnd(c.i, 5) - 0.5) * 0.08 * (1.2 - t), r * Math.sin(a)]; } },
+      constellations: { pitch: 0.05, pt: (c) => { const C = [[-1.25, -0.55], [-0.35, -0.75], [0.6, -0.6], [1.35, -0.35], [-1.05, 0.45], [-0.1, 0.2], [0.85, 0.45], [1.5, 0.75]][c.gi]; const k = byGame[c.gi].indexOf(c); const a = k * 2.4 + c.gi; const r = k === 0 ? 0 : 0.11 + 0.065 * Math.sqrt(k); return [C[0] * 0.78 + Math.cos(a) * r * 1.3, C[1] * 0.85 + Math.sin(a) * r, (rnd(c.i, 6) - 0.5) * 0.35]; } },
+      sphere: { pitch: 0.25, pt: (c) => { const k = c.i + 0.5; const phi = Math.acos(1 - (2 * k) / N); const th = Math.PI * (1 + Math.sqrt(5)) * k; const r = 0.98; return [r * Math.cos(th) * Math.sin(phi), r * Math.cos(phi), r * Math.sin(th) * Math.sin(phi)]; } },
+      helix: { pitch: 0.12, pt: (c) => { const t = c.i / N; const a = t * Math.PI * 6 + (c.i % 2) * Math.PI; return [Math.cos(a) * 0.6, (t - 0.5) * 2.0, Math.sin(a) * 0.6]; } },
+    };
+    const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+    const m = animated ? ease(st.morph) : 1;
+    const S = shapes[st.shape], P = shapes[st.prev];
+    const pitch = st.pitch ?? (P.pitch + (S.pitch - P.pitch) * m);
+    const yaw = st.yaw;
+    const cy_ = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const proj = ([x, y, z]) => {
+      const x1 = x * cy_ + z * sy, z1 = -x * sy + z * cy_;
+      const y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+      const s = st.zoom * 2.6 / (2.6 + z2);
+      return { X: cx + x1 * R * s, Y: cy + y1 * R * s, s, z: z2 };
+    };
+    const thumb = (h) => 'linear-gradient(150deg, hsl(' + h + ' 34% 40%), hsl(' + ((h + 40) % 360) + ' 30% 14%))';
+    const icon = (g, h) => g === 'Desktop' ? 'linear-gradient(135deg, #3a4466, #1b2238)' : 'linear-gradient(135deg, hsl(' + h + ' 45% 52%), hsl(' + ((h + 20) % 360) + ' 40% 26%))';
+    const pts = clips.map((c) => {
+      const a = P.pt(c), b = S.pt(c);
+      const w = [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * m);
+      const bob = animated ? Math.sin(st.t * 0.8 + c.i) * 0.012 : 0;
+      w[1] += bob;
+      return { c, ...proj(w) };
+    });
+    const cards = pts.map(({ c, X, Y, s, z }) => {
+      const wpx = 74 * s;
+      return {
+        x: X.toFixed(1), y: Y.toFixed(1), w: wpx.toFixed(1), h: (wpx * 9 / 16).toFixed(1),
+        z: Math.round((2 - z) * 100), o: Math.max(0.25, Math.min(1, 1.05 - z * 0.55)).toFixed(2),
+        thumb: thumb(c.h),
+        enter: () => this.setState({ hover: c.i }),
+      };
+    });
+    const isCon = st.shape === 'constellations';
+    const conMix = isCon ? m : st.prev === 'constellations' ? 1 - m : 0;
+    const lines = [];
+    const labels = [];
+    if (conMix > 0.02) {
+      byGame.forEach((list, gi) => {
+        const pp = list.map((c) => pts[c.i]);
+        for (let k = 1; k < pp.length; k++) lines.push({ x1: pp[k - 1].X.toFixed(1), y1: pp[k - 1].Y.toFixed(1), x2: pp[k].X.toFixed(1), y2: pp[k].Y.toFixed(1) });
+        if (pp.length) {
+          const top = pp.reduce((a, b) => (b.Y < a.Y ? b : a));
+          labels.push({ name: games[gi][0], ab: games[gi][2], icon: icon(games[gi][0], games[gi][1]), x: top.X.toFixed(1), y: (top.Y - 40 * top.s).toFixed(1), o: (conMix * Math.max(0.4, Math.min(1, 1.1 - top.z * 0.5))).toFixed(2) });
+        }
+      });
+    }
+    const galMix = st.shape === 'galaxy' ? m : st.prev === 'galaxy' ? 1 - m : 0;
+    const o0 = proj([0, 0, 0]);
+    const core = { x: o0.X.toFixed(1), y: o0.Y.toFixed(1), w: (360 * o0.s).toFixed(0), h: (360 * o0.s * Math.max(0.25, Math.sin(pitch))).toFixed(0), o: (galMix * (animated ? 0.85 + Math.sin(st.t * 1.3) * 0.15 : 1)).toFixed(2) };
+    const hc = st.hover != null ? clips[st.hover] : null;
+    const hp = hc ? pts[hc.i] : null;
+    const shapeDefs = [['constellations', 'Constellations'], ['galaxy', 'Galaxy'], ['ring', 'Ring'], ['sphere', 'Sphere'], ['helix', 'Helix']];
+    const setZoom = (z) => this.setState({ zoom: Math.max(0.5, Math.min(2.6, z)) });
+    return {
+      sub: N + ' clips · ' + games.length + ' games' + (animated ? '' : ' · animations off'),
+      stageCls: 'stage' + (st.drag ? ' dragging' : ''),
+      cards, lines, labels, core,
+      lineOp: conMix.toFixed(2),
+      nebA: (30 + Math.sin(yaw) * 8).toFixed(1) + '% ' + (35 + Math.cos(yaw) * 5).toFixed(1) + '%',
+      nebB: (72 - Math.sin(yaw) * 8).toFixed(1) + '% ' + (65 - Math.cos(yaw) * 5).toFixed(1) + '%',
+      starPos: (yaw * -60).toFixed(1) + 'px ' + (pitch * 40).toFixed(1) + 'px',
+      starPos2: (yaw * -30).toFixed(1) + 'px ' + (pitch * 20).toFixed(1) + 'px',
+      ambient: hc ? 'radial-gradient(ellipse 50% 45% at ' + (hp.X / W * 100).toFixed(1) + '% ' + (hp.Y / H * 100).toFixed(1) + '%, hsla(' + hc.h + ', 60%, 55%, .22), transparent 70%)' : 'transparent',
+      hasHover: !!hc,
+      hv: hc ? {
+        x: Math.max(180, Math.min(W - 180, hp.X)).toFixed(1), y: Math.max(130, Math.min(H - 130, hp.Y)).toFixed(1),
+        video: 'radial-gradient(circle at 30% 40%, hsla(' + ((hc.h + 60) % 360) + ', 70%, 70%, .45), transparent 40%), linear-gradient(120deg, hsl(' + hc.h + ' 40% 42%), hsl(' + ((hc.h + 40) % 360) + ' 35% 18%), hsl(' + ((hc.h + 300) % 360) + ' 35% 30%))',
+        glow: 'hsla(' + hc.h + ', 60%, 60%, .35)', icon: icon(hc.game, hc.gh), ab: hc.ab, title: hc.title, meta: hc.game + ' · ' + hc.when, dur: hc.dur,
+      } : { x: 0, y: 0, video: '', glow: '', icon: '', ab: '', title: '', meta: '', dur: '' },
+      leave: () => this.setState({ hover: null }),
+      shapes: shapeDefs.map(([id, label]) => ({ label, on: id === st.shape, bg: id === st.shape ? '#eceaf2' : 'transparent', fg: id === st.shape ? '#05070d' : '#cacde0', pick: (e) => { e && e.stopPropagation && e.stopPropagation(); if (id !== st.shape) this.setState({ prev: st.shape, shape: id, morph: 0, pitch: null }); } })),
+      zoomLabel: Math.round(st.zoom * 100) + '%',
+      zoomIn: () => setZoom(st.zoom * 1.2),
+      zoomOut: () => setZoom(st.zoom / 1.2),
+      wheel: (e) => { if (e) setZoom(st.zoom * Math.exp(-(e.deltaY || 0) * 0.0012)); },
+      spin: st.spin,
+      spinLabel: st.spin ? 'Drifting' : 'Paused',
+      spinBg: st.spin ? 'rgba(226,180,166,.16)' : '#151b2f',
+      spinFg: st.spin ? '#f0cfc4' : '#cacde0',
+      toggleSpin: () => this.setState({ spin: !st.spin }),
+      recenter: () => this.setState({ yaw: 0.4, pitch: null, zoom: 1 }),
+      dragStart: (e) => { if (e && e.button === 0 && !(e.target && e.target.closest && e.target.closest('button,a'))) this.setState({ drag: { x: e.clientX, y: e.clientY, yaw: st.yaw, pitch }, hover: null }); },
+      dragMove: (e) => { const d = this.state.drag; if (d && e) this.setState({ yaw: d.yaw + (e.clientX - d.x) * 0.006, pitch: Math.max(-0.2, Math.min(1.45, d.pitch + (e.clientY - d.y) * 0.004)) }); },
+      dragEnd: () => { if (this.state.drag) this.setState({ drag: null }); },
+    };
+  }
+}
+</script>
+</body>
+</html>

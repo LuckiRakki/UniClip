@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid #e2b4a6;outline-offset:2px}
+.knob{transition:transform .18s ease}
+.theme{transition:border-color .15s ease,transform .15s ease}
+.theme:hover{transform:translateY(-2px)}
+@media (prefers-reduced-motion: reduce){.knob,.theme{transition:none}.theme:hover{transform:none}}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #05070d; font-family: Inter, system-ui, sans-serif; color: #eceaf2; overflow: hidden">
+  <dc-import name="Sidebar" active="settings" theme="{{theme}}" hint-size="232px,900px"></dc-import>
+
+  <main style="flex: 1; min-width: 0; overflow: auto; padding: 28px 32px; display: flex; flex-direction: column; gap: 22px; background: radial-gradient(ellipse 55% 220px at 85% 0%, rgba(196,127,160,.16), transparent 75%), radial-gradient(ellipse 45% 200px at 35% 0%, rgba(127,141,224,.12), transparent 75%), radial-gradient(1px 1px at 120px 40px, rgba(255,255,255,.45), transparent), radial-gradient(1.5px 1.5px at 860px 30px, rgba(255,201,163,.5), transparent), #05070d">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 32px; line-height: 1.05; font-weight: 600; letter-spacing: -0.02em">Settings</h1>
+      <span style="font-size: 14px; color: #a3a8bd">Look and feel, and how UniClip runs on this PC.</span>
+    </div>
+
+    <section style="display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 14px; background: #0b0f1a; border: 1px solid #1b2238; max-width: 980px">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">Theme</h2>
+        <span style="font-size: 13px; color: #a3a8bd">The app icon follows the theme: peach moon on dark themes, indigo moon on Light.</span>
+      </div>
+      <div role="radiogroup" aria-label="Theme" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+        <sc-for list="{{themes}}" as="t" hint-placeholder-count="3">
+          <button role="radio" aria-checked="{{t.on}}" class="theme" onClick="{{t.pick}}" style="display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: 12px; border: 1.5px solid {{t.border}}; background: #0e1220; color: #eceaf2; text-align: left">
+            <span style="position: relative; height: 120px; border-radius: 8px; background: {{t.bg}}; overflow: hidden; display: flex">
+              <span style="width: 54px; background: {{t.side}}; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px">
+                <img src="{{t.logo}}" alt="" style="width: 22px; height: 22px">
+                <span style="height: 6px; border-radius: 3px; background: {{t.line}}"></span>
+                <span style="height: 6px; border-radius: 3px; background: {{t.line}}; width: 70%"></span>
+              </span>
+              <span style="flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 12px; align-content: start">
+                <span style="aspect-ratio: 16 / 9; border-radius: 4px; background: {{t.card}}"></span><span style="aspect-ratio: 16 / 9; border-radius: 4px; background: {{t.card}}"></span><span style="aspect-ratio: 16 / 9; border-radius: 4px; background: {{t.card}}"></span>
+                <span style="aspect-ratio: 16 / 9; border-radius: 4px; background: {{t.card}}"></span><span style="aspect-ratio: 16 / 9; border-radius: 4px; background: {{t.card}}"></span><span style="aspect-ratio: 16 / 9; border-radius: 4px; background: {{t.card}}"></span>
+              </span>
+            </span>
+            <span style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600"><span style="width: 16px; height: 16px; border-radius: 50%; border: 2px solid {{t.dot}}; box-sizing: border-box; background: {{t.dotFill}}"></span>{{t.label}}<span style="font-weight: 400; font-size: 12px; color: #878ca3">{{t.note}}</span></span>
+          </button>
+        </sc-for>
+      </div>
+      <sc-for list="{{toggles1}}" as="x" hint-placeholder-count="1">
+        <div style="display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid #141a2d">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px">{{x.label}}</span><span style="font-size: 12px; color: #878ca3">{{x.hint}}</span></div>
+          <button role="switch" aria-checked="{{x.on}}" aria-label="{{x.label}}" onClick="{{x.flip}}" style="width: 44px; height: 26px; border-radius: 13px; border: 0; padding: 3px; background: {{x.bg}}; display: flex"><span class="knob" style="width: 20px; height: 20px; border-radius: 50%; background: #fff; transform: {{x.x}}"></span></button>
+        </div>
+      </sc-for>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 4px; padding: 20px; border-radius: 14px; background: #0b0f1a; border: 1px solid #1b2238; max-width: 980px">
+      <h2 style="margin: 0 0 2px; font-size: 16px; font-weight: 600">Orbit view</h2>
+      <span style="font-size: 13px; color: #a3a8bd; margin-bottom: 8px">The animated clip galaxy on the home tab. On slower PCs, turn the animation off.</span>
+      <sc-for list="{{toggles3}}" as="x" hint-placeholder-count="2">
+        <div style="display: flex; align-items: center; gap: 12px; min-height: 54px; border-top: 1px solid #141a2d">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px">{{x.label}}</span><span style="font-size: 12px; color: #878ca3">{{x.hint}}</span></div>
+          <button role="switch" aria-checked="{{x.on}}" aria-label="{{x.label}}" onClick="{{x.flip}}" style="width: 44px; height: 26px; border-radius: 13px; border: 0; padding: 3px; background: {{x.bg}}; display: flex"><span class="knob" style="width: 20px; height: 20px; border-radius: 50%; background: #fff; transform: {{x.x}}"></span></button>
+        </div>
+      </sc-for>
+      <div style="display: flex; align-items: center; gap: 12px; min-height: 54px; border-top: 1px solid #141a2d">
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px">Open UniClip to</span><span style="font-size: 12px; color: #878ca3">{{startHint}}</span></div>
+        <div role="radiogroup" aria-label="Start page" style="display: flex; gap: 6px">
+          <sc-for list="{{starts}}" as="o" hint-placeholder-count="2">
+            <button role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="height: 36px; padding: 0 14px; border-radius: 9px; border: 1px solid {{o.border}}; background: {{o.bg}}; color: #eceaf2; font-size: 13px">{{o.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 4px; padding: 20px; border-radius: 14px; background: #0b0f1a; border: 1px solid #1b2238; max-width: 980px">
+      <h2 style="margin: 0 0 8px; font-size: 16px; font-weight: 600">App</h2>
+      <sc-for list="{{toggles2}}" as="x" hint-placeholder-count="3">
+        <div style="display: flex; align-items: center; gap: 12px; min-height: 54px; border-top: 1px solid #141a2d">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px">{{x.label}}</span><span style="font-size: 12px; color: #878ca3">{{x.hint}}</span></div>
+          <button role="switch" aria-checked="{{x.on}}" aria-label="{{x.label}}" onClick="{{x.flip}}" style="width: 44px; height: 26px; border-radius: 13px; border: 0; padding: 3px; background: {{x.bg}}; display: flex"><span class="knob" style="width: 20px; height: 20px; border-radius: 50%; background: #fff; transform: {{x.x}}"></span></button>
+        </div>
+      </sc-for>
+      <div style="display: flex; align-items: center; gap: 12px; min-height: 54px; border-top: 1px solid #141a2d">
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px">Tray icon</span><span style="font-size: 12px; color: #878ca3">Follows your taskbar's light or dark setting</span></div>
+        <div role="radiogroup" aria-label="Tray icon" style="display: flex; gap: 6px">
+          <sc-for list="{{trays}}" as="o" hint-placeholder-count="2">
+            <button role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid {{o.border}}; background: {{o.bg}}; color: #eceaf2; font-size: 13px"><img src="{{o.img}}" alt="" style="width: 16px; height: 16px">{{o.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { theme: 'Midnight', motion: false, startup: true, trayOnly: true, minimize: true, tray: 'color', orbitAnim: true, orbitBattery: true, start: 'orbit' };
+  }
+  renderVals() {
+    const st = this.state;
+    const OG1 = '/_blob/8c008f10e8a7d3a880c166c03eea2e27', OG2 = '/_blob/839aeac842ae351eee2b9f2351c4e989';
+    const look = {
+      Midnight: { bg: 'radial-gradient(1px 1px at 80px 30px, rgba(255,255,255,.6), transparent), radial-gradient(1px 1px at 200px 80px, rgba(255,255,255,.4), transparent), #05070d', side: '#080b14', card: '#1a2032', line: '#1f263e', logo: OG2, note: 'Default' },
+      Galaxy: { bg: 'radial-gradient(ellipse 70% 60% at 70% 20%, rgba(127,141,224,.25), transparent), #0b111c', side: '#0e1626', card: '#24304a', line: '#2a3552', logo: OG2, note: '' },
+      Light: { bg: '#f3f5f9', side: '#e7eaf2', card: '#d5dae6', line: '#cfd4e2', logo: OG1, note: '' },
+    };
+    const themes = ['Midnight', 'Galaxy', 'Light'].map((label) => {
+      const on = label === st.theme;
+      return { label, on, ...look[label], border: on ? '#e2b4a6' : '#1f263e', dot: on ? '#e2b4a6' : '#3a4466', dotFill: on ? 'radial-gradient(circle, #e2b4a6 40%, transparent 45%)' : 'transparent', pick: () => this.setState({ theme: label }) };
+    });
+    const sw = (key, label, hint) => ({ label, hint, on: st[key], bg: st[key] ? '#e2b4a6' : '#2f3755', x: st[key] ? 'translateX(18px)' : 'translateX(0)', flip: () => this.setState({ [key]: !st[key] }) });
+    const trays = [['color', 'Color', OG2], ['mono', 'One color', '/_blob/71f349043cffbaa04872b6614f6bb3af']].map(([id, label, img]) => ({ label, img, on: st.tray === id, border: st.tray === id ? '#e2b4a6' : '#29304c', bg: st.tray === id ? 'rgba(226,180,166,.1)' : 'transparent', pick: () => this.setState({ tray: id }) }));
+    const starts = [['orbit', 'Orbit'], ['library', 'Library']].map(([id, label]) => ({ label, on: st.start === id, border: st.start === id ? '#e2b4a6' : '#29304c', bg: st.start === id ? 'rgba(226,180,166,.1)' : 'transparent', pick: () => this.setState({ start: id }) }));
+    return {
+      theme: st.theme,
+      starts,
+      startHint: st.orbitAnim ? 'The first tab you see when the app opens' : 'With animation off, Orbit shows a still star map',
+      toggles3: [
+        sw('orbitAnim', 'Animate Orbit', 'Drifting, shape morphs and hover playback. Off shows a still map with thumbnails, and uses almost no GPU'),
+        sw('orbitBattery', 'Pause on battery or in a game', 'Stops the animation while a game is running or the laptop is unplugged'),
+      ],
+      themes, trays,
+      toggles1: [sw('motion', 'Reduce motion', 'Turns off hover previews, the starfield shimmer and icon animations')],
+      toggles2: [
+        sw('startup', 'Start with Windows', 'Starts in the tray so the buffer is ready'),
+        sw('minimize', 'Close to tray', 'The X button hides the window instead of quitting'),
+        sw('trayOnly', 'Free memory when hidden', 'Fully unloads the window while it is closed to the tray'),
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

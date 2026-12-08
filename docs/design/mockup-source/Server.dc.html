@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Server connection</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #e2b4a6;outline-offset:2px}
+.fill{transition:width .4s ease}
+@media (prefers-reduced-motion: reduce){.fill{transition:none}}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #05070d; font-family: Inter, system-ui, sans-serif; color: #eceaf2; overflow: hidden">
+  <dc-import name="Sidebar" active="server" hint-size="232px,900px"></dc-import>
+
+  <main style="flex: 1; min-width: 0; overflow: auto; padding: 28px 32px; display: flex; flex-direction: column; gap: 22px; background: radial-gradient(ellipse 55% 220px at 85% 0%, rgba(196,127,160,.16), transparent 75%), radial-gradient(ellipse 45% 200px at 35% 0%, rgba(127,141,224,.12), transparent 75%), radial-gradient(1px 1px at 120px 40px, rgba(255,255,255,.45), transparent), radial-gradient(1px 1px at 520px 90px, rgba(255,255,255,.3), transparent), radial-gradient(1.5px 1.5px at 860px 30px, rgba(255,201,163,.5), transparent), radial-gradient(1px 1px at 1040px 120px, rgba(255,255,255,.35), transparent), #05070d">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 32px; line-height: 1.05; font-weight: 600; letter-spacing: -0.02em">Server</h1>
+      <span style="font-size: 14px; color: #a3a8bd">Your own UniClip server stores everything and serves the web viewer. No accounts with us, no ads.</span>
+    </div>
+
+    <section style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 0; border-radius: 16px; background: #0b0f1a; border: 1px solid #1b2238; overflow: hidden">
+      <div style="display: flex; flex-direction: column; gap: 16px; padding: 24px">
+        <div style="display: flex; align-items: center; gap: 10px">
+          <span style="width: 10px; height: 10px; border-radius: 50%; background: {{dot}}; box-shadow: 0 0 0 5px {{dotHalo}}"></span>
+          <span style="font-size: 15px; font-weight: 600">{{statusLabel}}</span>
+        </div>
+        <label for="srv-url" style="font-size: 13px; color: #a3a8bd">Server address</label>
+        <div style="display: flex; gap: 8px">
+          <input id="srv-url" value="https://clips.home.lan" style="flex: 1; height: 44px; border-radius: 10px; background: #13182a; border: 1px solid #29304c; color: #eceaf2; font-size: 16px; padding: 0 14px">
+          <button onClick="{{test}}" style="height: 44px; padding: 0 16px; border-radius: 10px; background: transparent; border: 1px solid #29304c; color: #eceaf2; font-size: 14px">{{testLabel}}</button>
+        </div>
+        <div style="display: flex; gap: 24px; font-size: 14px; flex-wrap: wrap">
+          <span><span style="color: #a3a8bd">Signed in as </span>admin</span>
+          <span><span style="color: #a3a8bd">Version </span>0.4.0</span>
+          <span><span style="color: #a3a8bd">Latency </span>{{latency}}</span>
+        </div>
+        <div style="display: flex; gap: 8px">
+          <a href="Web.dc.html" style="height: 40px; padding: 0 16px; border-radius: 10px; background: #eceaf2; color: #05070d; font-size: 14px; font-weight: 600; display: flex; align-items: center; text-decoration: none">Open web viewer</a>
+          <button style="height: 40px; padding: 0 16px; border-radius: 10px; background: transparent; border: 1px solid #29304c; color: #eceaf2; font-size: 14px">Disconnect</button>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 24px; background: #101525; border-left: 1px solid #1b2238">
+        <span style="font-size: 13px; color: #a3a8bd">Server storage</span>
+        <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 40px; font-weight: 600; line-height: 1; letter-spacing: -0.02em">412 GB <span style="font-size: 18px; color: #a3a8bd; font-weight: 500">of 2 TB</span></span>
+        <div style="height: 10px; border-radius: 5px; background: #1b2238; overflow: hidden; display: flex">
+          <div style="width: 15%; background: #eceaf2"></div><div style="width: 4%; background: #a3a8bd"></div><div style="width: 1.5%; background: #e2b4a6"></div>
+        </div>
+        <div style="display: flex; gap: 16px; font-size: 13px; color: #a3a8bd; flex-wrap: wrap">
+          <span><span style="display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: #eceaf2; margin-right: 6px"></span>Clips 300 GB</span>
+          <span><span style="display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: #a3a8bd; margin-right: 6px"></span>Xbox imports 82 GB</span>
+          <span><span style="display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: #e2b4a6; margin-right: 6px"></span>Compressed 30 GB</span>
+        </div>
+      </div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start">
+      <section style="display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 14px; background: #0b0f1a; border: 1px solid #1b2238">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">What gets uploaded</h2>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+          <sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+            <button onClick="{{m.pick}}" style="height: 40px; border-radius: 9px; font-size: 14px; border: 1px solid {{m.border}}; background: {{m.bg}}; color: {{m.fg}}">{{m.label}}</button>
+          </sc-for>
+        </div>
+        <span style="font-size: 13px; color: #a3a8bd; line-height: 1.45">{{modeNote}}</span>
+        <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 4px; font-size: 14px">
+          <div style="display: flex; justify-content: space-between"><span>Pause uploads while a game is running</span><span style="color: #86c2b0">On</span></div>
+          <div style="display: flex; justify-content: space-between"><span>Upload speed limit</span><span style="color: #a3a8bd">20 MB/s</span></div>
+          <div style="display: flex; justify-content: space-between"><span>Edits sync both ways</span><span style="color: #86c2b0">On</span></div>
+        </div>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 4px; padding: 20px; border-radius: 14px; background: #0b0f1a; border: 1px solid #1b2238">
+        <div style="display: flex; align-items: center; margin-bottom: 10px">
+          <h2 style="flex: 1; margin: 0; font-size: 16px; font-weight: 600">Upload queue</h2>
+          <span style="font-size: 13px; color: #a3a8bd">Paused · Apex Legends running</span>
+        </div>
+        <sc-for list="{{queue}}" as="u" hint-placeholder-count="4">
+          <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid #151b2f">
+            <div style="display: flex; justify-content: space-between; font-size: 14px; gap: 12px"><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{u.name}}</span><span style="color: #a3a8bd; white-space: nowrap">{{u.state}}</span></div>
+            <div style="height: 4px; border-radius: 2px; background: #1b2238; overflow: hidden"><div class="fill" style="height: 100%; width: {{u.pct}}; background: {{u.color}}"></div></div>
+          </div>
+        </sc-for>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: 'fav', testing: false };
+  }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const { mode, testing } = this.state;
+    const defs = [['off', 'Manual only'], ['fav', 'Favorites'], ['all', 'Everything']];
+    const notes = {
+      off: 'Nothing uploads on its own. Use Upload to server from the library or a clip.',
+      fav: 'Clips you star, plus anything you trim or share, go to the server. The rest stays on this PC.',
+      all: 'Every clip and screenshot is mirrored to the server shortly after it is saved.',
+    };
+    const modes = defs.map(([id, label]) => {
+      const on = id === mode;
+      return { label, pick: () => this.setState({ mode: id }), border: on ? '#eceaf2' : '#29304c', bg: on ? '#eceaf2' : 'transparent', fg: on ? '#05070d' : '#cacde0' };
+    });
+    const queue = [
+      { name: 'Ceiling shot overtime winner.mp4', state: '64% · 61 of 96 MB', pct: '64%', color: '#b9a0dc' },
+      { name: 'Clutch 1v4 on Ascent.mp4', state: 'Waiting', pct: '0%', color: '#878ca3' },
+      { name: 'Ace with the Sheriff (trimmed).mp4', state: 'Waiting', pct: '0%', color: '#878ca3' },
+      { name: 'Malenia, finally.mp4', state: 'Done', pct: '100%', color: '#86c2b0' },
+    ];
+    return {
+      modes, queue,
+      modeNote: notes[mode],
+      dot: testing ? '#b9a0dc' : '#86c2b0',
+      dotHalo: testing ? 'rgba(185,160,220,.18)' : 'rgba(134,194,176,.18)',
+      statusLabel: testing ? 'Checking connection…' : 'Connected to home server',
+      testLabel: testing ? 'Testing…' : 'Test connection',
+      latency: testing ? '…' : '12 ms',
+      test: () => {
+        this.setState({ testing: true });
+        clearTimeout(this.t);
+        this.t = setTimeout(() => this.setState({ testing: false }), 1200);
+      },
+    };
+  }
+}
+</script>
+</body>
+</html>

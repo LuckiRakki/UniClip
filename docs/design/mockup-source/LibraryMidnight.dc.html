@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Library, Midnight</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #e2b4a6;outline-offset:2px}
+.card{transition:transform .18s ease}
+.card:hover{transform:translateY(-3px)}
+.card .thumb{transition:box-shadow .18s ease}
+.card:hover .thumb{box-shadow:0 0 0 1px rgba(255,201,163,.35),0 14px 34px rgba(196,127,160,.28)}
+.rec{transition:box-shadow .2s ease,transform .2s ease}
+.rec:hover{box-shadow:0 0 24px rgba(255,201,163,.45);transform:translateY(-1px)}
+.bar{animation:rise .22s ease-out}
+@keyframes rise{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (prefers-reduced-motion: reduce){.card,.card .thumb,.bar{transition:none;animation:none}.card:hover{transform:none}}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #05070d; font-family: Inter, system-ui, sans-serif; color: #eceaf2; overflow: hidden">
+  <dc-import name="SidebarMidnight" active="library" hint-size="232px,900px"></dc-import>
+
+  <main style="flex: 1; min-width: 0; position: relative; display: flex; flex-direction: column; background: radial-gradient(ellipse 55% 220px at 85% 0%, rgba(196,127,160,.18), transparent 75%), radial-gradient(ellipse 45% 200px at 35% 0%, rgba(127,141,224,.14), transparent 75%), radial-gradient(1px 1px at 120px 40px, rgba(255,255,255,.45), transparent), radial-gradient(1px 1px at 520px 90px, rgba(255,255,255,.3), transparent), radial-gradient(1.5px 1.5px at 860px 30px, rgba(255,201,163,.5), transparent), radial-gradient(1px 1px at 1040px 120px, rgba(255,255,255,.35), transparent), #05070d">
+    <header style="height: 64px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 28px; border-bottom: 1px solid rgba(255,255,255,.05)">
+      <label for="lib-search" style="flex: 1; max-width: 520px; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-radius: 10px; background: #0e1220; border: 1px solid #1f263e">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#878ca3" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+        <input id="lib-search" placeholder="Search clips, games, tags" style="flex: 1; background: transparent; border: 0; outline: 0; color: #eceaf2; font: 16px Inter, sans-serif">
+        <kbd style="font: 12px Inter, sans-serif; color: #878ca3">Ctrl K</kbd>
+      </label>
+      <div style="flex: 1"></div>
+      <button style="height: 40px; padding: 0 14px; border-radius: 10px; background: #0e1220; border: 1px solid #1f263e; color: #eceaf2; font-size: 14px">Import files</button>
+      <button class="rec" style="height: 40px; padding: 0 16px; border-radius: 10px; background: linear-gradient(135deg, #c47fa0, #ffc9a3); border: 0; color: #05070d; font-size: 14px; font-weight: 600">Record</button>
+    </header>
+
+    <div style="flex: 1; overflow: auto; padding: 24px 28px 96px; display: flex; flex-direction: column; gap: 18px">
+      <div style="display: flex; align-items: flex-end; gap: 16px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 32px; line-height: 1.05; font-weight: 600; letter-spacing: -0.02em">Library</h1>
+          <span style="font-size: 14px; color: #a3a8bd">{{countLabel}}</span>
+        </div>
+        <div style="flex: 1"></div>
+        <button style="height: 36px; padding: 0 12px; border-radius: 8px; background: transparent; border: 1px solid #1f263e; color: #eceaf2; font-size: 14px">All games</button>
+        <button style="height: 36px; padding: 0 12px; border-radius: 8px; background: transparent; border: 1px solid #1f263e; color: #eceaf2; font-size: 14px">Newest first</button>
+      </div>
+
+      <div role="tablist" aria-label="Filter" style="display: flex; gap: 8px; flex-wrap: wrap">
+        <sc-for list="{{chips}}" as="ch" hint-placeholder-count="5">
+          <button role="tab" onClick="{{ch.pick}}" style="height: 34px; padding: 0 14px; border-radius: 17px; font-size: 14px; font-weight: 500; border: 1px solid {{ch.border}}; background: {{ch.bg}}; color: {{ch.fg}}">{{ch.label}}</button>
+        </sc-for>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 20px">
+        <sc-for list="{{clips}}" as="c" hint-placeholder-count="12">
+          <div class="card" style="display: flex; flex-direction: column; gap: 10px">
+            <div class="thumb" style="position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: {{c.thumb}}; box-shadow: {{c.ring}}">
+              <a href="Clip.dc.html" aria-label="Open clip" style="position: absolute; inset: 0"></a>
+              <span style="position: absolute; left: 12px; bottom: 10px; font-family: 'Space Grotesk', sans-serif; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.55); pointer-events: none">{{c.game}}</span>
+              <button onClick="{{c.toggle}}" aria-label="Select" style="position: absolute; top: 8px; left: 8px; width: 28px; height: 28px; padding: 0; border-radius: 7px; border: 1.5px solid rgba(255,255,255,.75); background: {{c.checkBg}}; display: flex; align-items: center; justify-content: center">
+                <sc-if value="{{c.sel}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#05070d" stroke-width="3.2" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if>
+              </button>
+              <span style="position: absolute; top: 8px; right: 8px; height: 24px; padding: 0 8px; border-radius: 6px; background: rgba(5,7,13,.78); font-size: 12px; display: flex; align-items: center; gap: 6px; color: #eceaf2; pointer-events: none"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{c.syncColor}}"></span>{{c.syncLabel}}</span>
+              <span style="position: absolute; right: 8px; bottom: 8px; height: 22px; padding: 0 7px; border-radius: 6px; background: rgba(5,7,13,.85); font-size: 12px; font-weight: 600; display: flex; align-items: center; pointer-events: none">{{c.dur}}</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 2px">
+              <a href="Clip.dc.html" style="font-size: 15px; font-weight: 500; color: #eceaf2; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.title}}</a>
+              <span style="font-size: 13px; color: #a3a8bd">{{c.meta}}</span>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <sc-if value="{{hasSel}}" hint-placeholder-val="{{false}}">
+      <div class="bar" style="position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 18px; border-radius: 14px; background: #141a2d; border: 1px solid #2f3755; box-shadow: 0 12px 32px rgba(0,0,0,.45); white-space: nowrap">
+        <span style="font-size: 14px; font-weight: 600; margin-right: 8px">{{selLabel}}</span>
+        <a href="Integrations.dc.html" style="height: 38px; padding: 0 14px; border-radius: 9px; background: linear-gradient(135deg, #c47fa0, #ffc9a3); color: #05070d; font-size: 14px; font-weight: 600; display: flex; align-items: center; text-decoration: none">Compress for Discord</a>
+        <button style="height: 38px; padding: 0 14px; border-radius: 9px; background: #242b45; border: 0; color: #eceaf2; font-size: 14px">Upload to server</button>
+        <button style="height: 38px; padding: 0 14px; border-radius: 9px; background: #242b45; border: 0; color: #eceaf2; font-size: 14px">Add to collection</button>
+        <button style="height: 38px; padding: 0 14px; border-radius: 9px; background: #242b45; border: 0; color: #eceaf2; font-size: 14px">Delete</button>
+        <button onClick="{{clearSel}}" aria-label="Clear selection" style="width: 38px; height: 38px; border-radius: 9px; background: transparent; border: 0; color: #a3a8bd; font-size: 18px">×</button>
+      </div>
+    </sc-if>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { filter: 'all', sel: { c2: true, c5: true } };
+  }
+  renderVals() {
+    const data = [
+      { id: 'c1', title: 'Triple down at Fragment East', game: 'Apex Legends', when: 'Today 14:22', dur: '0:30', size: '148 MB', kind: 'clip', sync: 'synced', src: 'pc', h: 18 },
+      { id: 'c2', title: 'Clutch 1v4 on Ascent', game: 'Valorant', when: 'Today 13:05', dur: '0:45', size: '212 MB', kind: 'clip', sync: 'local', src: 'pc', h: 350 },
+      { id: 'c3', title: 'Ceiling shot overtime winner', game: 'Rocket League', when: 'Today 11:40', dur: '0:20', size: '96 MB', kind: 'clip', sync: 'uploading', src: 'pc', h: 205 },
+      { id: 'c4', title: 'Malenia, finally', game: 'Elden Ring', when: 'Yesterday', dur: '2:00', size: '540 MB', kind: 'clip', sync: 'synced', src: 'pc', h: 42 },
+      { id: 'c5', title: 'Overkill on Streets', game: 'Halo Infinite', when: 'Yesterday', dur: '0:30', size: '64 MB', kind: 'clip', sync: 'synced', src: 'xbox', h: 140 },
+      { id: 'c6', title: 'Sunset over Tierra Prospera', game: 'Forza Horizon 5', when: 'Yesterday', dur: 'PNG', size: '4 MB', kind: 'shot', sync: 'synced', src: 'xbox', h: 28 },
+      { id: 'c7', title: 'Base tour before the update', game: 'Minecraft', when: 'Mon', dur: '1:12', size: '310 MB', kind: 'clip', sync: 'local', src: 'pc', h: 110 },
+      { id: 'c8', title: 'Ace with the Sheriff', game: 'Valorant', when: 'Mon', dur: '0:38', size: '180 MB', kind: 'clip', sync: 'synced', src: 'pc', h: 330 },
+      { id: 'c9', title: 'Photo mode, rain at night', game: 'Forza Horizon 5', when: 'Sun', dur: 'PNG', size: '6 MB', kind: 'shot', sync: 'local', src: 'xbox', h: 225 },
+      { id: 'c10', title: 'Squad wipe with Wraith', game: 'Apex Legends', when: 'Sun', dur: '0:30', size: '150 MB', kind: 'clip', sync: 'synced', src: 'pc', h: 8 },
+      { id: 'c11', title: 'Flip reset fail compilation', game: 'Rocket League', when: 'Sat', dur: '3:40', size: '1.1 GB', kind: 'clip', sync: 'local', src: 'pc', h: 190 },
+      { id: 'c12', title: 'Grapple across the map', game: 'Halo Infinite', when: 'Sat', dur: '0:25', size: '58 MB', kind: 'clip', sync: 'synced', src: 'xbox', h: 160 },
+    ];
+    const f = this.state.filter;
+    const tests = {
+      all: () => true,
+      clips: (d) => d.kind === 'clip',
+      shots: (d) => d.kind === 'shot',
+      unsynced: (d) => d.sync !== 'synced',
+      xbox: (d) => d.src === 'xbox',
+    };
+    const labels = [['all', 'All'], ['clips', 'Clips'], ['shots', 'Screenshots'], ['unsynced', 'Not on server'], ['xbox', 'From Xbox']];
+    const chips = labels.map(([id, label]) => {
+      const on = id === f;
+      const n = data.filter(tests[id]).length;
+      return {
+        label: label + ' ' + n,
+        bg: on ? '#eceaf2' : 'transparent',
+        fg: on ? '#05070d' : '#cacde0',
+        border: on ? '#eceaf2' : '#29304c',
+        pick: () => this.setState({ filter: id }),
+      };
+    });
+    const syncMap = { synced: ['#86c2b0', 'Synced'], local: ['#878ca3', 'Local'], uploading: ['#b9a0dc', 'Uploading 64%'] };
+    const sel = this.state.sel;
+    const clips = data.filter(tests[f]).map((d) => {
+      const on = !!sel[d.id];
+      return {
+        ...d,
+        meta: d.game + ' · ' + d.when + ' · ' + d.size + (d.src === 'xbox' ? ' · Xbox' : ''),
+        thumb: 'linear-gradient(150deg, hsl(' + d.h + ' 20% 30%), hsl(' + ((d.h + 40) % 360) + ' 24% 13%))',
+        ring: on ? '0 0 0 2px #ffc9a3, 0 0 22px rgba(255,201,163,.35)' : '',
+        sel: on,
+        checkBg: on ? '#ffc9a3' : 'rgba(5,7,13,.45)',
+        syncColor: syncMap[d.sync][0],
+        syncLabel: syncMap[d.sync][1],
+        toggle: () => this.setState({ sel: { ...this.state.sel, [d.id]: !on } }),
+      };
+    });
+    const nSel = Object.keys(sel).filter((k) => sel[k]).length;
+    return {
+      chips,
+      clips,
+      countLabel: '248 items · 186 GB · 31 not yet on your server',
+      hasSel: nSel > 0,
+      selLabel: nSel + ' selected',
+      clearSel: () => this.setState({ sel: {} }),
+    };
+  }
+}
+</script>
+</body>
+</html>

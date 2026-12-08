@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clip viewer and trim</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid #e2b4a6;outline-offset:2px}
+.win{transition:left .2s ease,width .2s ease}
+.ghost:hover{background:#1b2238}
+.blob{filter:blur(90px);opacity:.75;transition:background-color 1.2s ease}
+.scene{transition:background 1.2s ease}
+@media (prefers-reduced-motion: reduce){.win,.blob,.scene{transition:none}}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #05070d; font-family: Inter, system-ui, sans-serif; color: #eceaf2; overflow: hidden">
+  <dc-import name="Sidebar" active="library" hint-size="232px,900px"></dc-import>
+
+  <main style="flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; background: #05070d">
+    <div aria-hidden="true" style="position: absolute; inset: -120px; z-index: 0; pointer-events: none; opacity: {{amb.op}}; transition: opacity .6s ease">
+      <div class="blob" style="position: absolute; left: 0; top: 10%; width: 45%; height: 70%; border-radius: 50%; background-color: {{amb.left}}"></div>
+      <div class="blob" style="position: absolute; right: 18%; top: 0; width: 40%; height: 55%; border-radius: 50%; background-color: {{amb.top}}"></div>
+      <div class="blob" style="position: absolute; right: 0; top: 25%; width: 40%; height: 70%; border-radius: 50%; background-color: {{amb.right}}"></div>
+      <div class="blob" style="position: absolute; left: 20%; bottom: 0; width: 50%; height: 45%; border-radius: 50%; background-color: {{amb.bottom}}"></div>
+      <div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,7,13,.35), rgba(5,7,13,.55) 60%, rgba(5,7,13,.8))"></div>
+    </div>
+    <header style="position: relative; z-index: 1; height: 64px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid #141a2d">
+      <a href="Library.dc.html" class="ghost" style="height: 36px; padding: 0 10px; border-radius: 8px; display: flex; align-items: center; gap: 6px; color: #a3a8bd; text-decoration: none; font-size: 14px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>Library</a>
+      <div style="display: flex; flex-direction: column; min-width: 0">
+        <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap">Triple down at Fragment East</h1>
+        <span style="font-size: 13px; color: #a3a8bd">Apex Legends · Today 14:22 · 1440p 60 fps · 148 MB</span>
+      </div>
+      <div style="flex: 1"></div>
+      <button onClick="{{toggleFav}}" aria-label="Favorite" class="ghost" style="width: 40px; height: 40px; border-radius: 10px; background: transparent; border: 1px solid #1f263e; display: flex; align-items: center; justify-content: center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="{{favFill}}" stroke="{{favStroke}}" stroke-width="1.8" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"></path></svg>
+      </button>
+      <button onClick="{{copyLink}}" class="ghost" style="height: 40px; padding: 0 14px; border-radius: 10px; background: transparent; border: 1px solid #1f263e; color: #eceaf2; font-size: 14px">{{linkLabel}}</button>
+      <button style="height: 40px; padding: 0 16px; border-radius: 10px; background: #eceaf2; border: 0; color: #05070d; font-size: 14px; font-weight: 600">Save trim</button>
+    </header>
+
+    <div style="position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; gap: 20px; padding: 20px 24px">
+      <section style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <div class="scene" style="position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5); background: {{amb.frame}}">
+          <svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMax slice" style="position: absolute; inset: 0; width: 100%; height: 100%" aria-hidden="true">
+            <path d="M0 330 L140 250 L260 300 L420 210 L560 280 L800 200 L800 450 L0 450Z" fill="rgba(0,0,0,.35)"></path>
+            <path d="M0 380 L200 320 L380 370 L600 310 L800 360 L800 450 L0 450Z" fill="rgba(0,0,0,.45)"></path>
+          </svg>
+          <button aria-label="Play" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 72px; height: 72px; border-radius: 50%; border: 0; background: rgba(5,7,13,.7); display: flex; align-items: center; justify-content: center">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="#eceaf2" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"></path></svg>
+          </button>
+          <span style="position: absolute; left: 16px; bottom: 14px; font-size: 13px; padding: 4px 8px; border-radius: 6px; background: rgba(5,7,13,.75)">Marker: kill feed ×3 at 1:12</span>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 14px; font-size: 14px">
+          <span style="font-variant-numeric: tabular-nums">{{playhead}} / 2:00</span>
+          <div style="flex: 1"></div>
+          <button onClick="{{nextScene}}" class="ghost" style="height: 32px; padding: 0 12px; border-radius: 8px; background: transparent; border: 1px solid #1f263e; color: #eceaf2; font-size: 13px">Next scene</button>
+          <button onClick="{{toggleAmb}}" class="ghost" style="height: 32px; padding: 0 12px; border-radius: 8px; background: transparent; border: 1px solid #1f263e; color: #eceaf2; font-size: 13px">{{ambLabel}}</button>
+          <span style="color: #a3a8bd">Speed 1×</span>
+          <span style="color: #a3a8bd">Game + Mic audio</span>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 12px; background: #0b0f1a; border: 1px solid #1b2238">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+            <span style="font-size: 15px; font-weight: 600; margin-right: 8px">Trim</span>
+            <sc-for list="{{presets}}" as="p" hint-placeholder-count="4">
+              <button onClick="{{p.pick}}" style="height: 32px; padding: 0 12px; border-radius: 16px; font-size: 13px; border: 1px solid {{p.border}}; background: {{p.bg}}; color: {{p.fg}}">{{p.label}}</button>
+            </sc-for>
+            <div style="flex: 1"></div>
+            <span style="font-size: 14px; color: #a3a8bd; font-variant-numeric: tabular-nums">{{rangeLabel}}</span>
+          </div>
+
+          <div style="position: relative; height: 64px; border-radius: 8px; overflow: hidden; display: flex; gap: 2px">
+            <sc-for list="{{frames}}" as="fr" hint-placeholder-count="12">
+              <div style="flex: 1; background: {{fr.bg}}"></div>
+            </sc-for>
+            <div style="position: absolute; inset: 0; background: rgba(5,7,13,.62)"></div>
+            <div class="win" style="position: absolute; top: 0; bottom: 0; left: {{winLeft}}; width: {{winWidth}}; border: 2px solid #e2b4a6; border-radius: 8px; box-sizing: border-box; background: rgba(226,180,166,.06); box-shadow: 0 0 0 999px rgba(5,7,13,0)">
+              <span style="position: absolute; left: -2px; top: -2px; bottom: -2px; width: 10px; background: #e2b4a6; border-radius: 8px 0 0 8px"></span>
+              <span style="position: absolute; right: -2px; top: -2px; bottom: -2px; width: 10px; background: #e2b4a6; border-radius: 0 8px 8px 0"></span>
+            </div>
+            <span style="position: absolute; top: -4px; bottom: -4px; left: 60%; width: 2px; background: #eceaf2"></span>
+            <span style="position: absolute; top: 4px; left: calc(60% - 4px); width: 10px; height: 10px; border-radius: 50%; background: #b9a0dc" title="Marker"></span>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; font-size: 12px; color: #878ca3; font-variant-numeric: tabular-nums">
+            <span>0:00</span><span>0:30</span><span>1:00</span><span>1:30</span><span>2:00</span>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+            <span style="font-size: 13px; color: #a3a8bd">Start</span>
+            <button onClick="{{inMinus}}" aria-label="Start earlier" class="ghost" style="width: 32px; height: 32px; border-radius: 8px; background: transparent; border: 1px solid #1f263e; color: #eceaf2">−</button>
+            <span style="width: 44px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums">{{inLabel}}</span>
+            <button onClick="{{inPlus}}" aria-label="Start later" class="ghost" style="width: 32px; height: 32px; border-radius: 8px; background: transparent; border: 1px solid #1f263e; color: #eceaf2">+</button>
+            <span style="width: 16px"></span>
+            <span style="font-size: 13px; color: #a3a8bd">End</span>
+            <button onClick="{{outMinus}}" aria-label="End earlier" class="ghost" style="width: 32px; height: 32px; border-radius: 8px; background: transparent; border: 1px solid #1f263e; color: #eceaf2">−</button>
+            <span style="width: 44px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums">{{outLabel}}</span>
+            <button onClick="{{outPlus}}" aria-label="End later" class="ghost" style="width: 32px; height: 32px; border-radius: 8px; background: transparent; border: 1px solid #1f263e; color: #eceaf2">+</button>
+            <div style="flex: 1"></div>
+            <span style="font-size: 13px; color: #878ca3">I / O set start and end · Space plays</span>
+          </div>
+        </div>
+      </section>
+
+      <aside style="width: 300px; flex: none; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 12px; background: #0b0f1a; border: 1px solid #1b2238">
+          <span style="font-size: 15px; font-weight: 600">Send to Discord</span>
+          <div role="radiogroup" aria-label="Size limit" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+            <sc-for list="{{targets}}" as="t" hint-placeholder-count="3">
+              <button role="radio" onClick="{{t.pick}}" style="height: 52px; border-radius: 9px; border: 1px solid {{t.border}}; background: {{t.bg}}; color: #eceaf2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px">
+                <span style="font-size: 14px; font-weight: 600">{{t.size}}</span><span style="font-size: 12px; color: #a3a8bd">{{t.tier}}</span>
+              </button>
+            </sc-for>
+          </div>
+          <span style="font-size: 13px; color: #a3a8bd; line-height: 1.45">{{compressNote}}</span>
+          <button style="height: 42px; border-radius: 10px; border: 0; background: linear-gradient(135deg, #c47fa0, #ffc9a3); color: #05070d; font-size: 14px; font-weight: 600">Compress and copy</button>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 12px; background: #0b0f1a; border: 1px solid #1b2238; font-size: 14px">
+          <span style="font-size: 15px; font-weight: 600">Details</span>
+          <div style="display: flex; justify-content: space-between; align-items: center"><span style="color: #a3a8bd">Game</span><button style="display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-radius: 8px; background: #13182a; border: 1px solid #29304c; color: #eceaf2; font-size: 13px; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg, hsl(8 45% 52%), hsl(28 40% 26%)); font: 700 9px Inter, sans-serif; display: flex; align-items: center; justify-content: center; color: #fff">AL</span>Apex Legends<span style="color: #878ca3">Change</span></button></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: #a3a8bd">Folder</span><span style="color: #cacde0">Clips\Apex Legends</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: #a3a8bd">Server</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #86c2b0"></span>Synced</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: #a3a8bd">Encoder</span><span>NVENC H.264</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: #a3a8bd">Audio</span><span>2 tracks</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: #a3a8bd">Collection</span><span>Ranked highlights</span></div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; padding-top: 4px">
+            <span style="font-size: 12px; padding: 4px 8px; border-radius: 6px; background: #1b2238">squad wipe</span>
+            <span style="font-size: 12px; padding: 4px 8px; border-radius: 6px; background: #1b2238">wraith</span>
+            <span style="font-size: 12px; padding: 4px 8px; border-radius: 6px; border: 1px dashed #2f3755; color: #a3a8bd">+ tag</span>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 8px">
+          <button class="ghost" style="flex: 1; height: 40px; border-radius: 10px; background: transparent; border: 1px solid #1f263e; color: #eceaf2; font-size: 14px">Export file</button>
+          <button class="ghost" style="flex: 1; height: 40px; border-radius: 10px; background: transparent; border: 1px solid #1f263e; color: #eceaf2; font-size: 14px">Show in folder</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { a: 64, b: 94, target: 20, fav: true, copied: false, scene: 0, amb: true };
+  }
+  renderVals() {
+    const D = 120;
+    const { a, b, target } = this.state;
+    const fmt = (s) => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+    const set = (na, nb) => {
+      const A = Math.max(0, Math.min(na, nb - 2));
+      const B = Math.min(D, Math.max(nb, A + 2));
+      this.setState({ a: A, b: B });
+    };
+    const len = b - a;
+    const presetDefs = [['Last 15 s', D - 15, D], ['Last 30 s', D - 30, D], ['Around marker', 64, 94], ['Whole clip', 0, D]];
+    const presets = presetDefs.map(([label, pa, pb]) => {
+      const on = pa === a && pb === b;
+      return { label, pick: () => set(pa, pb), bg: on ? '#eceaf2' : 'transparent', fg: on ? '#05070d' : '#cacde0', border: on ? '#eceaf2' : '#29304c' };
+    });
+    const tiers = [[20, 'Free'], [50, 'Nitro Basic'], [500, 'Nitro']];
+    const targets = tiers.map(([mb, tier]) => ({
+      size: mb + ' MB', tier,
+      border: mb === target ? '#e2b4a6' : '#29304c',
+      bg: mb === target ? 'rgba(226,180,166,.1)' : 'transparent',
+      pick: () => this.setState({ target: mb }),
+    }));
+    const srcMB = Math.round(len * 5);
+    const kbps = Math.floor((target * 8000 * 0.92) / len);
+    const res = kbps < 2500 ? '720p' : kbps < 6000 ? '1080p' : 'original 1440p';
+    const compressNote = srcMB <= target
+      ? 'Already ' + srcMB + ' MB, fits as is. No re-encode needed.'
+      : fmt(len) + ' selected is about ' + srcMB + ' MB. UniClip will re-encode at ' + (kbps / 1000).toFixed(1) + ' Mbps, ' + res + ', to land under ' + target + ' MB.';
+    const scenes = [
+      { left: '#b5652e', top: '#c98a4a', right: '#7a3a2a', bottom: '#4a2e1c', frame: 'linear-gradient(160deg, hsl(22 45% 34%), hsl(30 35% 16%) 60%, #120c08)' },
+      { left: '#1d7f8c', top: '#2a6fa0', right: '#9a2f86', bottom: '#4a1f5a', frame: 'linear-gradient(110deg, hsl(188 55% 32%), hsl(260 35% 22%) 55%, hsl(312 50% 30%))' },
+      { left: '#2f6b3a', top: '#5a3c8a', right: '#a23a6a', bottom: '#1f3a24', frame: 'linear-gradient(140deg, hsl(130 35% 24%), hsl(270 30% 24%) 55%, hsl(330 45% 30%))' },
+    ];
+    const frames = Array.from({ length: 12 }, (_, i) => ({ bg: 'hsl(' + (228 + i * 5) + ' ' + (12 + (i % 3) * 4) + '% ' + (16 + (i % 4) * 4) + '%)' }));
+    return {
+      amb: Object.assign({}, scenes[this.state.scene], { op: this.state.amb ? '1' : '0' }),
+      nextScene: () => this.setState({ scene: (this.state.scene + 1) % scenes.length }),
+      toggleAmb: () => this.setState({ amb: !this.state.amb }),
+      ambLabel: this.state.amb ? 'Ambient glow on' : 'Ambient glow off',
+      presets, targets, compressNote, frames,
+      winLeft: (a / D * 100) + '%',
+      winWidth: (len / D * 100) + '%',
+      inLabel: fmt(a), outLabel: fmt(b),
+      rangeLabel: fmt(a) + ' to ' + fmt(b) + ' · ' + fmt(len) + ' long',
+      playhead: '1:12',
+      inMinus: () => set(a - 1, b), inPlus: () => set(a + 1, b),
+      outMinus: () => set(a, b - 1), outPlus: () => set(a, b + 1),
+      favFill: this.state.fav ? '#b9a0dc' : 'none',
+      favStroke: this.state.fav ? '#b9a0dc' : '#a3a8bd',
+      toggleFav: () => this.setState({ fav: !this.state.fav }),
+      linkLabel: this.state.copied ? 'Link copied' : 'Copy share link',
+      copyLink: () => this.setState({ copied: true }),
+    };
+  }
+}
+</script>
+</body>
+</html>

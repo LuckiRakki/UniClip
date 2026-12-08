@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Import from Medal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+button{cursor:pointer;transition:border-color .15s ease,background .15s ease}
+button:focus-visible,a:focus-visible{outline:2px solid #e2b4a6;outline-offset:2px}
+.fill{transition:width .35s ease}
+.step{animation:in .3s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion: reduce){.fill,.step{transition:none;animation:none}}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; align-items: center; justify-content: center; font-family: Inter, system-ui, sans-serif; color: #eceaf2; background: radial-gradient(ellipse 50% 300px at 75% 0%, rgba(196,127,160,.18), transparent 75%), radial-gradient(ellipse 45% 280px at 25% 0%, rgba(127,141,224,.14), transparent 75%), radial-gradient(1px 1px at 220px 140px, rgba(255,255,255,.45), transparent), radial-gradient(1px 1px at 1180px 220px, rgba(255,255,255,.35), transparent), radial-gradient(1.5px 1.5px at 980px 90px, rgba(255,201,163,.5), transparent), #05070d">
+  <div style="width: 680px; display: flex; flex-direction: column; gap: 22px; padding: 36px; border-radius: 20px; background: rgba(11,15,26,.92); border: 1px solid #1f263e; box-shadow: 0 30px 80px rgba(0,0,0,.55)">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span style="font-size: 13px; color: #a3a8bd; flex: 1">{{stepLabel}}</span>
+      <div style="display: flex; gap: 6px" aria-hidden="true">
+        <span style="width: 22px; height: 4px; border-radius: 2px; background: #e2b4a6"></span>
+        <span style="width: 22px; height: 4px; border-radius: 2px; background: #e2b4a6"></span>
+        <span style="width: 22px; height: 4px; border-radius: 2px; background: #e2b4a6"></span>
+        <span style="width: 22px; height: 4px; border-radius: 2px; background: #29304c"></span>
+        <span style="width: 22px; height: 4px; border-radius: 2px; background: #29304c"></span>
+      </div>
+    </div>
+
+    <sc-if value="{{isChoose}}" hint-placeholder-val="{{true}}">
+      <div class="step" style="display: flex; flex-direction: column; gap: 20px">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 32px; line-height: 1.05; font-weight: 600; letter-spacing: -0.02em">Bring your Medal clips along?</h1>
+          <span style="font-size: 15px; color: #a3a8bd; line-height: 1.5">We found a Medal clips folder on this PC. UniClip can import them so your whole history is in one library.</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 12px; background: #101525; border: 1px solid #1f263e">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a3a8bd" stroke-width="1.8" aria-hidden="true"><path d="M3 7h7l2 2h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"></path></svg>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+            <span style="font-size: 14px; font-weight: 500">C:\Users\you\Videos\Medal</span>
+            <span style="font-size: 13px; color: #a3a8bd">214 clips · 9 games · 86 GB</span>
+          </div>
+          <button style="height: 34px; padding: 0 12px; border-radius: 8px; background: transparent; border: 1px solid #29304c; color: #eceaf2; font-size: 13px">Choose another folder</button>
+        </div>
+        <div role="radiogroup" aria-label="How to import" style="display: flex; flex-direction: column; gap: 8px">
+          <sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+            <button role="radio" onClick="{{m.pick}}" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 12px; text-align: left; border: 1px solid {{m.border}}; background: {{m.bg}}; color: #eceaf2">
+              <span style="width: 18px; height: 18px; border-radius: 50%; border: 2px solid {{m.border}}; display: flex; align-items: center; justify-content: center; flex: none"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{m.dot}}"></span></span>
+              <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+                <span style="font-size: 15px; font-weight: 600">{{m.label}}</span>
+                <span style="font-size: 13px; color: #a3a8bd">{{m.desc}}</span>
+              </span>
+              <span style="font-size: 13px; color: #cacde0; white-space: nowrap">{{m.disk}}</span>
+            </button>
+          </sc-for>
+        </div>
+        <span style="font-size: 13px; color: #878ca3; line-height: 1.5">Game and date come from Medal's folders and file times. Clips that only live in Medal's cloud can't be imported; download them from Medal first.</span>
+        <div style="display: flex; gap: 10px">
+          <a href="Library.dc.html" style="height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #29304c; color: #eceaf2; font-size: 14px; display: flex; align-items: center; text-decoration: none">Skip for now</a>
+          <div style="flex: 1"></div>
+          <button onClick="{{start}}" style="height: 44px; padding: 0 22px; border-radius: 10px; border: 0; background: linear-gradient(135deg, #c47fa0, #ffc9a3); color: #05070d; font-size: 14px; font-weight: 600">{{startLabel}}</button>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isRunning}}" hint-placeholder-val="{{false}}">
+      <div class="step" style="display: flex; flex-direction: column; gap: 20px">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 32px; line-height: 1.05; font-weight: 600; letter-spacing: -0.02em">{{runTitle}}</h1>
+          <span style="font-size: 15px; color: #a3a8bd">Runs in the background. You can close this and keep using UniClip.</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; font-size: 14px"><span>{{countLabel}}</span><span style="color: #a3a8bd">{{pctLabel}}</span></div>
+          <div style="height: 10px; border-radius: 5px; background: #1b2238; overflow: hidden"><div class="fill" style="height: 100%; width: {{pct}}; background: linear-gradient(90deg, #c47fa0, #ffc9a3)"></div></div>
+          <span style="font-size: 13px; color: #878ca3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{current}}</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+          <div style="display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; background: #101525"><span style="font-size: 12px; color: #a3a8bd">Imported</span><span style="font-size: 20px; font-weight: 600">{{done}}</span></div>
+          <div style="display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; background: #101525"><span style="font-size: 12px; color: #a3a8bd">Already in library</span><span style="font-size: 20px; font-weight: 600">{{dupes}}</span></div>
+          <div style="display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; background: #101525"><span style="font-size: 12px; color: #a3a8bd">Mode</span><span style="font-size: 20px; font-weight: 600">{{modeName}}</span></div>
+        </div>
+        <div style="display: flex; gap: 10px">
+          <button onClick="{{reset}}" style="height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #29304c; background: transparent; color: #eceaf2; font-size: 14px">Start over</button>
+          <div style="flex: 1"></div>
+          <a href="Library.dc.html" style="height: 44px; padding: 0 22px; border-radius: 10px; background: #1b2238; color: #eceaf2; font-size: 14px; font-weight: 600; display: flex; align-items: center; text-decoration: none">{{doneLabel}}</a>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: 'copy', running: false, done: 0 };
+  }
+  componentWillUnmount() { clearInterval(this.t); }
+  renderVals() {
+    const TOTAL = 214, DUP = 6;
+    const { mode, running, done } = this.state;
+    const defs = [
+      ['copy', 'Copy', 'Safest. Medal keeps its files too.', '+86 GB'],
+      ['move', 'Move', 'Frees space. Files move into your UniClip folder.', '0 GB extra'],
+      ['leave', 'Leave in place', 'UniClip indexes them where they are.', '0 GB extra'],
+    ];
+    const modes = defs.map(([id, label, desc, disk]) => {
+      const on = id === mode;
+      return { label, desc, disk, border: on ? '#e2b4a6' : '#29304c', bg: on ? 'rgba(226,180,166,.08)' : 'transparent', dot: on ? '#e2b4a6' : 'transparent', pick: () => this.setState({ mode: id }) };
+    });
+    const name = { copy: 'Copy', move: 'Move', leave: 'Index' }[mode];
+    const games = ['Valorant', 'Apex Legends', 'Rocket League', 'Fortnite', 'Minecraft'];
+    const n = Math.min(done, TOTAL - DUP);
+    const finished = n >= TOTAL - DUP;
+    const pct = Math.round((n + Math.min(DUP, Math.round(done / 30))) / TOTAL * 100);
+    return {
+      modes,
+      isChoose: !running,
+      isRunning: running,
+      stepLabel: 'Setup · step 3 of 5 · optional',
+      startLabel: mode === 'leave' ? 'Index 214 clips' : (mode === 'move' ? 'Move 214 clips' : 'Copy 214 clips'),
+      runTitle: finished ? 'Your Medal clips are in' : 'Importing from Medal…',
+      countLabel: finished ? (TOTAL - DUP) + ' clips added, tagged Medal' : n + ' of ' + TOTAL + ' clips',
+      pct: (finished ? 100 : pct) + '%',
+      pctLabel: (finished ? 100 : pct) + '%',
+      current: finished ? 'Find them under the From Medal filter in your library.' : 'Now: ' + games[n % games.length] + '\\' + games[n % games.length] + ' ' + (2024 + (n % 2)) + '-0' + (1 + (n % 9)) + '-1' + (n % 9) + ' clip.mp4',
+      done: String(n),
+      dupes: String(finished ? DUP : Math.min(DUP, Math.round(done / 30))),
+      modeName: name,
+      doneLabel: finished ? 'Open library' : 'Hide',
+      start: () => {
+        this.setState({ running: true, done: 0 });
+        clearInterval(this.t);
+        this.t = setInterval(() => {
+          const d = this.state.done + 9;
+          this.setState({ done: d });
+          if (d >= TOTAL) clearInterval(this.t);
+        }, 120);
+      },
+      reset: () => { clearInterval(this.t); this.setState({ running: false, done: 0 }); },
+    };
+  }
+}
+</script>
+</body>
+</html>

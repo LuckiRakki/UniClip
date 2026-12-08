@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Games</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #e2b4a6;outline-offset:2px}
+.tile{transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.tile:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(196,127,160,.18)}
+.act:hover{background:#1c2235}
+@media (prefers-reduced-motion: reduce){.tile{transition:none}.tile:hover{transform:none}}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #05070d; font-family: Inter, system-ui, sans-serif; color: #eceaf2; overflow: hidden">
+  <dc-import name="Sidebar" active="games" hint-size="232px,900px"></dc-import>
+
+  <main style="flex: 1; min-width: 0; display: flex; background: radial-gradient(ellipse 55% 220px at 85% 0%, rgba(196,127,160,.16), transparent 75%), radial-gradient(ellipse 45% 200px at 35% 0%, rgba(127,141,224,.12), transparent 75%), radial-gradient(1px 1px at 120px 40px, rgba(255,255,255,.45), transparent), radial-gradient(1px 1px at 520px 90px, rgba(255,255,255,.3), transparent), radial-gradient(1.5px 1.5px at 860px 30px, rgba(255,201,163,.5), transparent), #05070d">
+    <div style="flex: 1; min-width: 0; overflow: auto; padding: 28px 28px 40px; display: flex; flex-direction: column; gap: 20px">
+      <div style="display: flex; align-items: flex-end; gap: 16px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 32px; line-height: 1.05; font-weight: 600; letter-spacing: -0.02em">Games</h1>
+          <span style="font-size: 14px; color: #a3a8bd">{{sub}}</span>
+        </div>
+        <div style="flex: 1"></div>
+        <button onClick="{{toggleView}}" style="height: 36px; padding: 0 12px; border-radius: 8px; background: transparent; border: 1px solid #1f263e; color: #eceaf2; font-size: 14px">{{viewLabel}}</button>
+        <button style="height: 36px; padding: 0 12px; border-radius: 8px; background: transparent; border: 1px solid #1f263e; color: #eceaf2; font-size: 14px">Most recent</button>
+      </div>
+
+      <sc-if value="{{showMerge}}" hint-placeholder-val="{{true}}">
+        <div role="status" style="display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(185,160,220,.1); border: 1px solid rgba(185,160,220,.3)">
+          <div style="display: flex"><span style="width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, hsl(350 45% 52%), hsl(10 40% 26%)); font: 700 11px Inter, sans-serif; display: flex; align-items: center; justify-content: center; color: #fff; box-shadow: 0 0 0 2px #0b0f1a">VA</span><span style="width: 30px; height: 30px; margin-left: -8px; border-radius: 8px; background: linear-gradient(135deg, hsl(350 30% 44%), hsl(10 30% 22%)); font: 700 11px Inter, sans-serif; display: flex; align-items: center; justify-content: center; color: #fff; box-shadow: 0 0 0 2px #0b0f1a">VA</span></div>
+          <span style="flex: 1; font-size: 14px; color: #d9cdee">"VALORANT" (3 clips, from Medal) and "Valorant" (38 clips) look like the same game.</span>
+          <button onClick="{{dismissMerge}}" style="height: 34px; padding: 0 12px; border-radius: 9px; background: transparent; border: 1px solid #3a3358; color: #cacde0; font-size: 13px">Keep separate</button>
+          <button onClick="{{doMerge}}" style="height: 34px; padding: 0 14px; border-radius: 9px; background: linear-gradient(135deg, #c47fa0, #ffc9a3); border: 0; color: #05070d; font-size: 13px; font-weight: 600">Merge into Valorant</button>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isGrid}}" hint-placeholder-val="{{true}}">
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px">
+          <sc-for list="{{games}}" as="g" hint-placeholder-count="11">
+            <button class="tile" onClick="{{g.pick}}" aria-pressed="{{g.on}}" style="position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; border-radius: 14px; background: {{g.cardBg}}; border: 1px solid {{g.border}}; color: #eceaf2; text-align: left">
+              <span style="width: 56px; height: 56px; border-radius: 14px; background: {{g.icon}}; font: 700 18px Inter, sans-serif; display: flex; align-items: center; justify-content: center; color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.35)">{{g.ab}}</span>
+              <span style="display: flex; flex-direction: column; gap: 2px; min-width: 0; width: 100%">
+                <span style="font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{g.name}}</span>
+                <span style="font-size: 13px; color: #a3a8bd">{{g.meta}}</span>
+                <span style="font-size: 12px; color: #878ca3">{{g.last}}</span>
+              </span>
+              <span style="position: absolute; top: 14px; right: 14px; font-size: 12px; color: {{g.tagColor}}">{{g.tag}}</span>
+            </button>
+          </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{isList}}" hint-placeholder-val="{{false}}">
+        <div style="display: flex; flex-direction: column; border-radius: 14px; background: #0b0f1a; border: 1px solid #1b2238; overflow: hidden">
+          <sc-for list="{{games}}" as="g" hint-placeholder-count="11">
+            <button onClick="{{g.pick}}" class="act" style="display: flex; align-items: center; gap: 14px; height: 56px; padding: 0 16px; border: 0; border-bottom: 1px solid #141a2d; background: {{g.rowBg}}; color: #eceaf2; font-size: 14px; text-align: left">
+              <span style="width: 32px; height: 32px; border-radius: 8px; background: {{g.icon}}; font: 700 12px Inter, sans-serif; display: flex; align-items: center; justify-content: center; color: #fff">{{g.ab}}</span>
+              <span style="flex: 1; font-weight: 600">{{g.name}}</span>
+              <span style="width: 160px; color: #a3a8bd">{{g.meta}}</span>
+              <span style="width: 120px; color: #878ca3; font-size: 13px">{{g.last}}</span>
+              <span style="width: 70px; text-align: right; font-size: 12px; color: {{g.tagColor}}">{{g.tag}}</span>
+            </button>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+
+    <aside aria-label="Game details" style="width: 340px; flex: none; border-left: 1px solid #141a2d; background: rgba(9,12,22,.85); padding: 28px 22px; display: flex; flex-direction: column; gap: 18px; overflow: auto">
+      <div style="display: flex; align-items: center; gap: 14px">
+        <span style="width: 72px; height: 72px; border-radius: 18px; background: {{cur.icon}}; font: 700 22px Inter, sans-serif; display: flex; align-items: center; justify-content: center; color: #fff; box-shadow: 0 10px 26px rgba(0,0,0,.4)">{{cur.ab}}</span>
+        <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+          <sc-if value="{{renaming}}" hint-placeholder-val="{{false}}">
+            <input aria-label="Game name" value="{{cur.name}}" style="height: 34px; width: 200px; border-radius: 8px; background: #13182a; border: 1px solid #e2b4a6; color: #eceaf2; font-size: 16px; padding: 0 10px">
+          </sc-if>
+          <sc-if value="{{notRenaming}}" hint-placeholder-val="{{true}}">
+            <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 22px; font-weight: 600; line-height: 1.1">{{cur.name}}</span>
+          </sc-if>
+          <span style="font-size: 13px; color: #a3a8bd">{{cur.meta}}</span>
+        </div>
+      </div>
+
+      <a href="Library.dc.html" style="height: 42px; border-radius: 10px; background: linear-gradient(135deg, #c47fa0, #ffc9a3); color: #05070d; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; text-decoration: none">Show {{cur.n}} clips</a>
+
+      <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: #0b0f1a; border: 1px solid #1b2238; font-size: 13px">
+        <span style="color: #a3a8bd">Folder</span>
+        <span style="font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: #cacde0; word-break: break-all">{{cur.path}}</span>
+        <span style="color: #878ca3; font-size: 12px">Each clip is saved as "{{cur.name}} - date time.mp4". Screenshots go in the same folder.</span>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <button onClick="{{togglePin}}" class="act" style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 8px; border: 0; background: transparent; color: #eceaf2; font-size: 14px; text-align: left">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="{{pinFill}}" stroke="#e2b4a6" stroke-width="1.8" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"></path></svg>
+          <span style="flex: 1">{{pinLabel}}</span>
+        </button>
+        <button onClick="{{toggleRename}}" class="act" style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 8px; border: 0; background: transparent; color: #eceaf2; font-size: 14px; text-align: left">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a3a8bd" stroke-width="1.8" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>
+          <span style="flex: 1">{{renameLabel}}</span><span style="font-size: 12px; color: #878ca3">Renames the folder too</span>
+        </button>
+        <button class="act" style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 8px; border: 0; background: transparent; color: #eceaf2; font-size: 14px; text-align: left">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a3a8bd" stroke-width="1.8" aria-hidden="true"><path d="M6 4v6a6 6 0 0 0 6 6h6M14 12l4 4-4 4M6 20v-3"></path></svg>
+          <span style="flex: 1">Merge into another game</span>
+        </button>
+        <button class="act" style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 8px; border: 0; background: transparent; color: #eceaf2; font-size: 14px; text-align: left">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a3a8bd" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><circle cx="9.5" cy="9.5" r="1.5"></circle><path d="M20 15l-4-4-8 9"></path></svg>
+          <span style="flex: 1">Change icon</span><span style="font-size: 12px; color: #878ca3">{{cur.iconSrc}}</span>
+        </button>
+        <button class="act" style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 8px; border: 0; background: transparent; color: #eceaf2; font-size: 14px; text-align: left">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a3a8bd" stroke-width="1.8" aria-hidden="true"><path d="M3 7h7l2 2h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"></path></svg>
+          <span style="flex: 1">Open folder</span>
+        </button>
+      </div>
+
+      <span style="font-size: 12px; color: #878ca3; line-height: 1.5">Icons come from the game's .exe, or Steam's local library art when it's installed there. Nothing is looked up online. To move a single clip to another game, use Change in its details.</span>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: 'Valorant', merged: false, hideMerge: false, pins: ['Valorant', 'Apex Legends'], renaming: false, grid: true };
+  }
+  renderVals() {
+    const { sel, merged, hideMerge, pins, renaming, grid } = this.state;
+    const base = [
+      ['Apex Legends', 8, 'AL', 52, '9.8 GB', 'Today 14:22', '.exe icon'],
+      ['Valorant', 350, 'VA', 38, '6.1 GB', 'Today 13:05', '.exe icon'],
+      ['Rocket League', 205, 'RL', 24, '3.9 GB', 'Today 11:40', 'Steam art'],
+      ['Desktop', 230, 'DT', 11, '0.7 GB', 'Today 10:42', 'Built in'],
+      ['Elden Ring', 42, 'ER', 17, '5.2 GB', 'Yesterday', 'Steam art'],
+      ['Halo Infinite', 140, 'HI', 21, '1.6 GB', 'Yesterday', 'From Xbox'],
+      ['Forza Horizon 5', 28, 'FH', 14, '0.4 GB', 'Yesterday', 'From Xbox'],
+      ['Minecraft', 110, 'MC', 9, '2.1 GB', 'Mon', '.exe icon'],
+      ['Fortnite', 280, 'FN', 6, '0.6 GB', 'Mar 2025', 'From Medal'],
+      ['VALORANT', 350, 'VA', 3, '0.2 GB', 'Feb 2025', 'From Medal'],
+      ['Other', 220, '?', 2, '0.1 GB', 'Nov', 'Built in'],
+    ];
+    const rows = base.filter((r) => !(merged && r[0] === 'VALORANT')).map((r) => (merged && r[0] === 'Valorant' ? [r[0], r[1], r[2], 41, '6.3 GB', r[5], r[6]] : r));
+    const icon = (name, h) => name === 'Desktop' || name === 'Other' ? 'linear-gradient(135deg, #3a4466, #1b2238)' : name === 'VALORANT' ? 'linear-gradient(135deg, hsl(350 30% 44%), hsl(10 30% 22%))' : 'linear-gradient(135deg, hsl(' + h + ' 45% 52%), hsl(' + ((h + 20) % 360) + ' 40% 26%))';
+    const games = rows.map(([name, h, ab, n, size, last, src]) => {
+      const on = name === sel;
+      const pinned = pins.includes(name);
+      return {
+        name, ab, n, on,
+        icon: icon(name, h),
+        meta: n + ' clips · ' + size,
+        last: 'Last clip ' + last,
+        tag: pinned ? '★ Pinned' : src === 'From Medal' || src === 'From Xbox' ? src : '',
+        tagColor: pinned ? '#e2b4a6' : '#878ca3',
+        cardBg: on ? 'linear-gradient(160deg, rgba(196,127,160,.16), rgba(16,21,37,.9))' : 'rgba(16,21,37,.75)',
+        border: on ? '#e2b4a6' : '#1b2238',
+        rowBg: on ? '#151b2f' : 'transparent',
+        pick: () => this.setState({ sel: name, renaming: false }),
+        size, src,
+      };
+    });
+    const c = games.find((g) => g.on) || games[0];
+    const isPinned = pins.includes(c.name);
+    const folder = c.name === 'Desktop' ? 'Desktop' : c.name === 'Other' ? 'Other' : c.name;
+    return {
+      games,
+      sub: games.length + ' games · clips are saved in a folder per game',
+      isGrid: grid, isList: !grid,
+      viewLabel: grid ? 'List view' : 'Grid view',
+      toggleView: () => this.setState({ grid: !grid }),
+      showMerge: !merged && !hideMerge,
+      doMerge: () => this.setState({ merged: true, sel: 'Valorant' }),
+      dismissMerge: () => this.setState({ hideMerge: true }),
+      cur: { name: c.name, ab: c.ab, icon: c.icon, n: c.n, meta: c.n + ' clips · ' + c.size + ' · ' + c.last.replace('Last clip ', 'last clip '), path: 'D:\\Videos\\UniClip\\Clips\\' + folder + '\\', iconSrc: c.src },
+      renaming, notRenaming: !renaming,
+      renameLabel: renaming ? 'Save name' : 'Rename game',
+      toggleRename: () => this.setState({ renaming: !renaming }),
+      pinFill: isPinned ? '#e2b4a6' : 'none',
+      pinLabel: isPinned ? 'Unpin from sidebar' : 'Pin to sidebar',
+      togglePin: () => this.setState({ pins: isPinned ? pins.filter((x) => x !== c.name) : [...pins, c.name] }),
+    };
+  }
+}
+</script>
+</body>
+</html>

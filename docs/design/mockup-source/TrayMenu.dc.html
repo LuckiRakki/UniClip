@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tray menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+.item:hover{background:#1c2235}
+.knob{transition:transform .18s ease}
+@media (prefers-reduced-motion: reduce){.knob{transition:none}}
+</style>
+</helmet>
+<div style="width: 520px; height: 560px; position: relative; font-family: Inter, system-ui, sans-serif; color: #eceaf2; background: radial-gradient(ellipse 70% 50% at 70% 20%, rgba(127,141,224,.18), transparent 70%), #0a0d16; overflow: hidden">
+  <div style="position: absolute; left: 24px; top: 22px; font-size: 13px; color: #a3a8bd">Right-click the tray icon</div>
+  <div role="menu" aria-label="UniClip tray menu" style="position: absolute; right: 24px; bottom: 64px; width: 300px; padding: 6px; border-radius: 12px; background: #13172a; border: 1px solid #262d47; box-shadow: 0 18px 50px rgba(0,0,0,.55); display: flex; flex-direction: column">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 10px 10px 12px">
+      <img src="/_blob/cbc200a78938a5505b7141bc958d2f78" alt="" style="width: 24px; height: 24px">
+      <div style="display: flex; flex-direction: column; gap: 1px">
+        <span style="font-size: 14px; font-weight: 600">UniClip</span>
+        <span style="font-size: 12px; color: {{statusColor}}">{{status}}</span>
+      </div>
+    </div>
+    <div style="height: 1px; background: #232a42; margin: 2px 6px 4px"></div>
+    <sc-for list="{{actions}}" as="a" hint-placeholder-count="2">
+      <button role="menuitem" class="item" style="display: flex; align-items: center; height: 36px; padding: 0 10px; border-radius: 8px; border: 0; background: transparent; color: #eceaf2; font-size: 14px; text-align: left">
+        <span style="flex: 1">{{a.label}}</span><span style="font-size: 12px; color: #878ca3">{{a.key}}</span>
+      </button>
+    </sc-for>
+    <div style="height: 1px; background: #232a42; margin: 4px 6px"></div>
+    <button role="menuitemcheckbox" aria-checked="{{paused}}" class="item" onClick="{{togglePause}}" style="display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 8px; border: 0; background: transparent; color: #eceaf2; font-size: 14px; text-align: left">
+      <span style="flex: 1">Pause buffer</span>
+      <span style="width: 34px; height: 20px; border-radius: 10px; padding: 2px; background: {{pauseBg}}; display: flex"><span class="knob" style="width: 16px; height: 16px; border-radius: 50%; background: #fff; transform: {{pauseX}}"></span></span>
+    </button>
+    <button role="menuitemcheckbox" aria-checked="{{desk}}" class="item" onClick="{{toggleDesk}}" style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 10px; border-radius: 8px; border: 0; background: transparent; color: #eceaf2; font-size: 14px; text-align: left">
+      <span style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span>Desktop clipping</span><span style="font-size: 11px; color: #878ca3">Clip the desktop when no game is running</span></span>
+      <span style="width: 34px; height: 20px; border-radius: 10px; padding: 2px; background: {{deskBg}}; display: flex"><span class="knob" style="width: 16px; height: 16px; border-radius: 50%; background: #fff; transform: {{deskX}}"></span></span>
+    </button>
+    <div style="height: 1px; background: #232a42; margin: 4px 6px"></div>
+    <button role="menuitem" class="item" style="display: flex; align-items: center; height: 36px; padding: 0 10px; border-radius: 8px; border: 0; background: transparent; color: #eceaf2; font-size: 14px; text-align: left">Open UniClip</button>
+    <button role="menuitem" class="item" style="display: flex; align-items: center; height: 36px; padding: 0 10px; border-radius: 8px; border: 0; background: transparent; color: #a3a8bd; font-size: 14px; text-align: left">Quit</button>
+  </div>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 48px; background: #1b1f2a; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 18px">
+    <span style="width: 28px; height: 28px; border-radius: 6px; background: #2a3042; display: flex; align-items: center; justify-content: center"><img src="/_blob/cbc200a78938a5505b7141bc958d2f78" alt="UniClip tray icon" style="width: 16px; height: 16px"></span>
+    <span style="font-size: 12px">10:15 AM</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":520,"height":560}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { desk: false, paused: false }; }
+  renderVals() {
+    const { desk, paused } = this.state;
+    const sw = (v) => ({ bg: v ? '#e2b4a6' : '#2f3755', x: v ? 'translateX(14px)' : 'translateX(0)' });
+    return {
+      actions: [{ label: 'Save clip', key: 'Alt + F10' }, { label: 'Screenshot', key: 'Alt + F11' }],
+      status: paused ? 'Buffer paused' : desk ? 'Buffer running · desktop when no game' : 'Buffer running · games only',
+      statusColor: paused ? '#878ca3' : '#e2b4a6',
+      desk, paused,
+      deskBg: sw(desk).bg, deskX: sw(desk).x,
+      pauseBg: sw(paused).bg, pauseX: sw(paused).x,
+      toggleDesk: () => this.setState({ desk: !desk }),
+      togglePause: () => this.setState({ paused: !paused }),
+    };
+  }
+}
+</script>
+</body>
+</html>

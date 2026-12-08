@@ -1,0 +1,172 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-08T15:20:00Z"
+  },
+  "title": "UniClip UI mockups",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Library.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Desktop · Library",
+      "is_interactive": true
+    },
+    "Clip.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Desktop · Clip viewer and trim",
+      "is_interactive": true
+    },
+    "Sidebar.dc.html": {
+      "x": -312,
+      "y": 0,
+      "w": 232,
+      "h": 900,
+      "title": "Shared sidebar component"
+    },
+    "Capture.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Desktop · Capture & hotkeys",
+      "is_interactive": true
+    },
+    "Server.dc.html": {
+      "x": 0,
+      "y": 1500,
+      "w": 1440,
+      "h": 900,
+      "title": "Desktop · Server connection",
+      "is_interactive": true
+    },
+    "Integrations.dc.html": {
+      "x": 1520,
+      "y": 1500,
+      "w": 1440,
+      "h": 900,
+      "title": "Desktop · Integrations",
+      "is_interactive": true
+    },
+    "Web.dc.html": {
+      "x": 3040,
+      "y": 1500,
+      "w": 1440,
+      "h": 900,
+      "title": "Web viewer · Library",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "Icons.dc.html": {
+      "x": 0,
+      "y": 3000,
+      "w": 1440,
+      "h": 900,
+      "title": "App icons"
+    },
+    "MedalImport.dc.html": {
+      "x": 4560,
+      "y": 1500,
+      "w": 1440,
+      "h": 900,
+      "title": "First run · Import from Medal",
+      "is_interactive": true
+    },
+    "TrayMenu.dc.html": {
+      "x": 3040,
+      "y": 3000,
+      "w": 520,
+      "h": 560,
+      "title": "Tray menu · Desktop clipping toggle",
+      "is_interactive": true
+    },
+    "Games.dc.html": {
+      "x": 5160,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Desktop · Games",
+      "is_interactive": true
+    },
+    "Settings.dc.html": {
+      "x": 6080,
+      "y": 1500,
+      "w": 1440,
+      "h": 900,
+      "title": "Desktop · Settings (theme)",
+      "is_interactive": true
+    },
+    "Orbit.dc.html": {
+      "x": -1832,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Desktop · Orbit (home)",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Orbit.dc.html",
+    "Library.dc.html",
+    "Clip.dc.html",
+    "Capture.dc.html",
+    "Games.dc.html",
+    "Server.dc.html",
+    "Integrations.dc.html",
+    "Web.dc.html",
+    "Sidebar.dc.html",
+    "Icons.dc.html",
+    "MedalImport.dc.html",
+    "Settings.dc.html",
+    "TrayMenu.dc.html"
+  ],
+  "notes": {
+    "t1": {
+      "x": -1832,
+      "y": -300,
+      "text": "UniClip desktop app",
+      "kind": "title1",
+      "maxW": 6310
+    },
+    "t2": {
+      "x": 0,
+      "y": 1200,
+      "text": "Setup, integrations and the web viewer",
+      "kind": "title1",
+      "maxW": 4480
+    },
+    "ia": {
+      "x": 4640,
+      "y": 0,
+      "w": 420,
+      "fill": "gray",
+      "size": "m",
+      "text": "Information architecture\n\nLibrary (home): All · Favorites · Collections · Xbox imports. Filter chips, search (Ctrl K), multi-select bar.\n→ Clip: player, trim, Send to Discord, details, share link.\n\nSetup: Capture & hotkeys · Server · Integrations.\n\nAlways visible: buffer status card and server sync dot in the sidebar.\n\nWeb viewer: same tokens and cards, top nav instead of sidebar, no capture settings."
+    },
+    "flows": {
+      "x": 4640,
+      "y": 700,
+      "w": 420,
+      "fill": "orange",
+      "size": "m",
+      "text": "Key flows (click through in Play)\n\n1. Save → share: hotkey saves clip → toast → Library → Clip → trim preset → Compress and copy → paste in Discord.\n2. Bulk: select clips in Library → Compress for Discord or Upload to server.\n3. First server link: Server → enter address → Test connection → pick what uploads.\n4. Xbox: Integrations → paste OpenXBL key → Import now → items appear tagged Xbox.\n5. Rebind: Capture → click a hotkey → press keys."
+    },
+    "t3": {
+      "x": 0,
+      "y": 2700,
+      "text": "App icons",
+      "kind": "title1",
+      "maxW": 2960
+    }
+  },
+  "designSystems": []
+}

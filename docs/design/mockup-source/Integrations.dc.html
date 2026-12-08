@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Integrations</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #e2b4a6;outline-offset:2px}
+.knob{transition:transform .18s ease}
+.drop:hover{border-color:#e2b4a6;background:rgba(226,180,166,.05)}
+@media (prefers-reduced-motion: reduce){.knob{transition:none}}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #05070d; font-family: Inter, system-ui, sans-serif; color: #eceaf2; overflow: hidden">
+  <dc-import name="Sidebar" active="integrations" hint-size="232px,900px"></dc-import>
+
+  <main style="flex: 1; min-width: 0; overflow: auto; padding: 28px 32px; display: flex; flex-direction: column; gap: 22px; background: radial-gradient(ellipse 55% 220px at 85% 0%, rgba(196,127,160,.16), transparent 75%), radial-gradient(ellipse 45% 200px at 35% 0%, rgba(127,141,224,.12), transparent 75%), radial-gradient(1px 1px at 120px 40px, rgba(255,255,255,.45), transparent), radial-gradient(1px 1px at 520px 90px, rgba(255,255,255,.3), transparent), radial-gradient(1.5px 1.5px at 860px 30px, rgba(255,201,163,.5), transparent), radial-gradient(1px 1px at 1040px 120px, rgba(255,255,255,.35), transparent), #05070d">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 32px; line-height: 1.05; font-weight: 600; letter-spacing: -0.02em">Integrations</h1>
+      <span style="font-size: 14px; color: #a3a8bd">Each one is optional and runs on your PC or your server. Nothing is sent anywhere you did not turn on.</span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: stretch">
+
+      <section style="display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 14px; background: #0b0f1a; border: 1px solid #1b2238">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <span style="width: 40px; height: 40px; border-radius: 10px; background: #5865f2; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="#ffffff" role="img" aria-label="Discord"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"></path></svg></span>
+          <div style="flex: 1; display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Discord status</h2><span style="font-size: 13px; color: #a3a8bd">Rich Presence</span></div>
+          <button role="switch" aria-label="Discord status" onClick="{{rpc.toggle}}" style="width: 48px; height: 28px; border-radius: 14px; border: 0; padding: 3px; background: {{rpc.bg}}; display: flex"><span class="knob" style="width: 22px; height: 22px; border-radius: 50%; background: #fff; transform: {{rpc.x}}"></span></button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 10px; background: #13182a; opacity: {{rpc.op}}">
+          <span style="font-size: 12px; color: #a3a8bd">Preview on your profile</span>
+          <div style="display: flex; gap: 12px; align-items: center">
+            <span style="width: 56px; height: 56px; border-radius: 10px; background: linear-gradient(150deg, hsl(250 18% 32%), hsl(225 30% 14%)); flex: none"></span>
+            <div style="display: flex; flex-direction: column; gap: 2px; font-size: 13px">
+              <span style="font-weight: 600; font-size: 14px">Apex Legends</span>
+              <span style="color: #cacde0">{{rpc.line}}</span>
+              <span style="color: #a3a8bd">01:12:40 elapsed</span>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+          <sc-for list="{{rpcOpts}}" as="o" hint-placeholder-count="3">
+            <button onClick="{{o.toggle}}" style="display: flex; align-items: center; gap: 10px; background: transparent; border: 0; color: #eceaf2; font-size: 14px; padding: 4px 0; text-align: left">
+              <span style="width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid {{o.border}}; background: {{o.bg}}; flex: none"></span>{{o.label}}
+            </button>
+          </sc-for>
+        </div>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 14px; background: #0b0f1a; border: 1px solid #1b2238">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <span style="width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, #c47fa0, #ffc9a3); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#05070d" stroke-width="2.2" aria-hidden="true"><path d="M4 9h5V4M20 15h-5v5M9 9L4 4M15 15l5 5"></path></svg></span>
+          <div style="flex: 1; display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Discord compressor</h2><span style="font-size: 13px; color: #a3a8bd">One click to fit the upload limit</span></div>
+        </div>
+        <div role="radiogroup" aria-label="Default size" style="display: flex; flex-direction: column; gap: 6px">
+          <sc-for list="{{tiers}}" as="t" hint-placeholder-count="4">
+            <button role="radio" onClick="{{t.pick}}" style="height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid {{t.border}}; background: {{t.bg}}; color: #eceaf2; display: flex; align-items: center; justify-content: space-between; font-size: 14px">
+              <span>{{t.label}}</span><span style="font-weight: 600">{{t.size}}</span>
+            </button>
+          </sc-for>
+        </div>
+        <span style="font-size: 13px; color: #a3a8bd">Discord changes these limits now and then. Click a size to edit it.</span>
+        <div class="drop" style="flex: 1; min-height: 110px; border-radius: 12px; border: 1.5px dashed #2f3755; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; padding: 12px; transition: border-color .15s ease, background .15s ease">
+          <span style="font-size: 14px; font-weight: 500">Drop any video here</span>
+          <span style="font-size: 13px; color: #a3a8bd">Compressed copy lands on your clipboard, ready to paste in Discord</span>
+        </div>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 14px; background: #0b0f1a; border: 1px solid #1b2238">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <span style="width: 40px; height: 40px; border-radius: 10px; background: #107c10; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="#ffffff" role="img" aria-label="Xbox"><path d="M4.102 21.033C6.211 22.881 8.977 24 12 24c3.026 0 5.789-1.119 7.902-2.967 1.877-1.912-4.316-8.709-7.902-11.417-3.582 2.708-9.779 9.505-7.898 11.417zm11.16-14.406c2.5 2.961 7.484 10.313 6.076 12.912C23.002 17.48 24 14.861 24 12.004c0-3.34-1.365-6.362-3.57-8.536 0 0-.027-.022-.082-.042-.063-.022-.152-.045-.281-.045-.592 0-1.985.434-4.805 3.246zM3.654 3.426c-.057.02-.082.041-.086.042C1.365 5.642 0 8.664 0 12.004c0 2.854.998 5.473 2.661 7.533-1.401-2.605 3.579-9.951 6.08-12.91-2.82-2.813-4.216-3.245-4.806-3.245-.131 0-.223.021-.281.046v-.002zM12 3.551S9.055 1.828 6.755 1.746c-.903-.033-1.454.295-1.521.339C7.379.646 9.659 0 11.984 0H12c2.334 0 4.605.646 6.766 2.085-.068-.046-.615-.372-1.52-.339C14.946 1.828 12 3.545 12 3.545v.006z"></path></svg></span>
+          <div style="flex: 1; display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Xbox captures</h2><span style="font-size: 13px; color: #a3a8bd">Through OpenXBL</span></div>
+          <span style="font-size: 13px; color: #86c2b0">Connected</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <label for="xbl-key" style="font-size: 13px; color: #a3a8bd">OpenXBL API key</label>
+          <input id="xbl-key" type="password" value="xxxxxxxxxxxxxxxxxxxxxxxx" style="height: 42px; border-radius: 10px; background: #13182a; border: 1px solid #29304c; color: #eceaf2; font-size: 16px; padding: 0 12px">
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+          <div style="display: flex; justify-content: space-between"><span style="color: #a3a8bd">Gamertag</span><span>NightOwl4417</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: #a3a8bd">Last import</span><span>{{xbl.last}}</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: #a3a8bd">Check for new captures</span><span>Every 6 hours</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: #a3a8bd">Import into</span><span>Library, tagged Xbox</span></div>
+        </div>
+        <div style="flex: 1"></div>
+        <button onClick="{{xbl.run}}" style="height: 44px; border-radius: 10px; border: 0; background: #eceaf2; color: #05070d; font-size: 14px; font-weight: 600">{{xbl.btn}}</button>
+      </section>
+    </div>
+
+    <section style="display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-radius: 14px; border: 1px dashed #29304c; color: #a3a8bd; font-size: 14px">
+      <span style="flex: 1">Planned later: YouTube unlisted upload, OBS replay import, webhooks for your own bots.</span>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { rpc: true, opts: { game: true, count: true, stream: false }, tier: 20, importing: false, imported: false };
+  }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const s = this.state;
+    const optDefs = [['game', 'Show the game I am playing'], ['count', 'Show clips saved this session'], ['stream', 'Hide while I am streaming']];
+    const rpcOpts = optDefs.map(([k, label]) => ({
+      label,
+      border: s.opts[k] ? '#e2b4a6' : '#525b7a',
+      bg: s.opts[k] ? '#e2b4a6' : 'transparent',
+      toggle: () => this.setState({ opts: { ...s.opts, [k]: !s.opts[k] } }),
+    }));
+    const tiers = [[20, 'Free account'], [50, 'Nitro Basic'], [500, 'Nitro'], [100, 'Custom']].map(([mb, label]) => ({
+      label, size: mb + ' MB',
+      border: mb === s.tier ? '#e2b4a6' : '#29304c',
+      bg: mb === s.tier ? 'rgba(226,180,166,.1)' : 'transparent',
+      pick: () => this.setState({ tier: mb }),
+    }));
+    return {
+      rpcOpts, tiers,
+      rpc: {
+        bg: s.rpc ? '#e2b4a6' : '#2f3755',
+        x: s.rpc ? 'translateX(20px)' : 'translateX(0)',
+        op: s.rpc ? '1' : '0.4',
+        line: s.opts.count ? 'Clipping with UniClip · 4 clips saved' : 'Clipping with UniClip',
+        toggle: () => this.setState({ rpc: !s.rpc }),
+      },
+      xbl: {
+        last: s.imported ? 'Just now · 3 new clips' : '2 hours ago · 12 clips, 30 shots',
+        btn: s.importing ? 'Importing 2 of 3…' : 'Import new captures now',
+        run: () => {
+          this.setState({ importing: true });
+          clearTimeout(this.t);
+          this.t = setTimeout(() => this.setState({ importing: false, imported: true }), 1400);
+        },
+      },
+    };
+  }
+}
+</script>
+</body>
+</html>

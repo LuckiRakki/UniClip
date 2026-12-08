@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Capture and hotkeys</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,select,input{font-family:inherit}
+button{cursor:pointer;transition:background .15s ease,border-color .15s ease}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #e2b4a6;outline-offset:2px}
+.knob{transition:transform .18s ease}
+.listen{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{border-color:#e2b4a6}}
+@media (prefers-reduced-motion: reduce){.knob,.listen{transition:none;animation:none}}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #05070d; font-family: Inter, system-ui, sans-serif; color: #eceaf2; overflow: hidden">
+  <dc-import name="Sidebar" active="capture" buffer="{{bufState}}" hint-size="232px,900px"></dc-import>
+
+  <main style="flex: 1; min-width: 0; overflow: auto; padding: 28px 32px; display: flex; flex-direction: column; gap: 22px; background: radial-gradient(ellipse 55% 220px at 85% 0%, rgba(196,127,160,.16), transparent 75%), radial-gradient(ellipse 45% 200px at 35% 0%, rgba(127,141,224,.12), transparent 75%), radial-gradient(1px 1px at 120px 40px, rgba(255,255,255,.45), transparent), radial-gradient(1px 1px at 520px 90px, rgba(255,255,255,.3), transparent), radial-gradient(1.5px 1.5px at 860px 30px, rgba(255,201,163,.5), transparent), radial-gradient(1px 1px at 1040px 120px, rgba(255,255,255,.35), transparent), #05070d">
+    <div style="display: flex; align-items: flex-end; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 32px; line-height: 1.05; font-weight: 600; letter-spacing: -0.02em">Capture &amp; hotkeys</h1>
+        <span style="font-size: 14px; color: #a3a8bd">Changes apply right away. The buffer restarts only when quality changes.</span>
+      </div>
+      <div style="flex: 1"></div>
+      <div style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: #0b0f1a; border: 1px solid #1b2238; font-size: 14px">
+        <span style="width: 8px; height: 8px; border-radius: 50%; background: {{dot}}"></span>
+        <span>{{statusLabel}}</span>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start">
+      <div style="display: flex; flex-direction: column; gap: 20px">
+        <section style="display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 14px; background: #0b0f1a; border: 1px solid #1b2238">
+          <div style="display: flex; align-items: center; gap: 12px">
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600">Replay buffer</h2>
+              <span style="font-size: 13px; color: #a3a8bd">Always keeps the last moments so a hotkey can save them.</span>
+            </div>
+            <button role="switch" aria-label="Replay buffer" onClick="{{toggleBuf}}" style="width: 48px; height: 28px; border-radius: 14px; border: 0; padding: 3px; background: {{swBg}}; display: flex">
+              <span class="knob" style="width: 22px; height: 22px; border-radius: 50%; background: #ffffff; transform: {{knobX}}"></span>
+            </button>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span style="font-size: 13px; color: #a3a8bd">Length</span>
+            <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px">
+              <sc-for list="{{lens}}" as="o" hint-placeholder-count="5">
+                <button onClick="{{o.pick}}" style="height: 38px; border-radius: 9px; font-size: 14px; border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}">{{o.label}}</button>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span style="font-size: 13px; color: #a3a8bd">Keep the buffer in</span>
+            <div role="radiogroup" aria-label="Buffer storage" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px">
+              <sc-for list="{{stores}}" as="o" hint-placeholder-count="2">
+                <button role="radio" onClick="{{o.pick}}" style="height: 56px; border-radius: 9px; border: 1px solid {{o.border}}; background: {{o.bg}}; color: #eceaf2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px">
+                  <span style="font-size: 14px; font-weight: 600">{{o.label}}</span><span style="font-size: 12px; color: #a3a8bd">{{o.sub}}</span>
+                </button>
+              </sc-for>
+            </div>
+            <div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 10px; background: #13182a; font-size: 13px">
+              <span style="color: #a3a8bd">{{storeNote}}</span><span style="font-weight: 600; white-space: nowrap; color: {{storeColor}}">{{storeUse}}</span>
+            </div>
+          </div>
+        </section>
+
+        <section style="display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 14px; background: #0b0f1a; border: 1px solid #1b2238">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Video quality</h2>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span style="font-size: 13px; color: #a3a8bd">Preset</span>
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+              <sc-for list="{{quals}}" as="o" hint-placeholder-count="3">
+                <button onClick="{{o.pick}}" style="height: 56px; border-radius: 9px; border: 1px solid {{o.border}}; background: {{o.bg}}; color: #eceaf2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px">
+                  <span style="font-size: 14px; font-weight: 600">{{o.label}}</span><span style="font-size: 12px; color: #a3a8bd">{{o.sub}}</span>
+                </button>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #a3a8bd">Resolution
+              <select style="height: 40px; border-radius: 9px; background: #13182a; border: 1px solid #29304c; color: #eceaf2; font-size: 14px; padding: 0 10px"><option>1080p (preset)</option><option>1440p</option><option>720p</option></select></label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #a3a8bd">Frame rate
+              <select style="height: 40px; border-radius: 9px; background: #13182a; border: 1px solid #29304c; color: #eceaf2; font-size: 14px; padding: 0 10px"><option>60 fps (preset)</option><option>30 fps</option><option>120 fps</option></select></label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #a3a8bd">Encoder
+              <select style="height: 40px; border-radius: 9px; background: #13182a; border: 1px solid #29304c; color: #eceaf2; font-size: 14px; padding: 0 10px"><option>NVENC (GPU)</option><option>AMF (GPU)</option><option>Quick Sync</option><option>x264 (CPU)</option></select></label>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 12px 14px; border-radius: 10px; background: #13182a; font-size: 14px">
+            <span style="color: #a3a8bd">Each saved clip of this length</span><span style="font-weight: 600">{{diskLabel}}</span>
+          </div>
+        </section>
+
+        <section style="display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 14px; background: #0b0f1a; border: 1px solid #1b2238">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Audio</h2>
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 14px"><span>Game audio</span><span style="color: #a3a8bd">Default output · Track 1</span></div>
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 14px"><span>Microphone</span><span style="color: #a3a8bd">USB Mic · Track 2 · Push to talk off</span></div>
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 14px"><span>Keep tracks separate</span><span style="color: #86c2b0">On</span></div>
+        </section>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 20px">
+        <section style="display: flex; flex-direction: column; gap: 4px; padding: 20px; border-radius: 14px; background: #0b0f1a; border: 1px solid #1b2238">
+          <div style="display: flex; align-items: center; margin-bottom: 10px">
+            <h2 style="flex: 1; margin: 0; font-size: 16px; font-weight: 600">Hotkeys</h2>
+            <span style="font-size: 13px; color: #a3a8bd">Work in fullscreen games</span>
+          </div>
+          <sc-for list="{{keys}}" as="k" hint-placeholder-count="6">
+            <div style="display: flex; align-items: center; gap: 12px; min-height: 52px; border-top: 1px solid #151b2f">
+              <div style="flex: 1; display: flex; flex-direction: column; gap: 1px">
+                <span style="font-size: 14px">{{k.label}}</span>
+                <span style="font-size: 12px; color: #878ca3">{{k.hint}}</span>
+              </div>
+              <button onClick="{{k.edit}}" class="{{k.cls}}" style="min-width: 128px; height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid {{k.border}}; background: #13182a; color: {{k.fg}}; font-size: 13px; font-weight: 600">{{k.combo}}</button>
+            </div>
+          </sc-for>
+        </section>
+
+        <section style="display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: 14px; background: #0b0f1a; border: 1px solid #1b2238">
+          <div style="display: flex; align-items: center; gap: 12px">
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600">Desktop clipping</h2>
+              <span style="font-size: 13px; color: #a3a8bd">{{deskSub}}</span>
+            </div>
+            <button role="switch" aria-checked="{{desk}}" aria-label="Desktop clipping" onClick="{{toggleDesk}}" style="width: 48px; height: 28px; border-radius: 14px; border: 0; padding: 3px; background: {{deskBg}}; display: flex">
+              <span class="knob" style="width: 22px; height: 22px; border-radius: 50%; background: #ffffff; transform: {{deskX}}"></span>
+            </button>
+          </div>
+          <sc-if value="{{desk}}" hint-placeholder-val="{{true}}">
+            <div style="display: flex; gap: 10px; padding: 10px 14px; border-radius: 10px; background: rgba(185,160,220,.1); border: 1px solid rgba(185,160,220,.3); font-size: 13px; line-height: 1.45; color: #d9cdee">
+              <span aria-hidden="true">●</span><span>Desktop capture can pick up passwords, messages and notifications. Add apps below to pause capture while they're in focus.</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #a3a8bd">Monitor
+                <select style="height: 40px; border-radius: 9px; background: #13182a; border: 1px solid #29304c; color: #eceaf2; font-size: 14px; padding: 0 10px"><option>Main monitor · 2560×1440</option><option>Monitor 2 · 1920×1080</option><option>The one the mouse is on</option></select></label>
+              <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #a3a8bd">Disk
+                <div style="height: 40px; display: flex; align-items: center; padding: 0 12px; border-radius: 9px; background: #13182a; color: {{deskDiskColor}}; font-size: 13px">{{deskDisk}}</div>
+              </div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <span style="font-size: 13px; color: #a3a8bd">Pause while these apps are in focus</span>
+              <div style="display: flex; flex-wrap: wrap; gap: 6px">
+                <sc-for list="{{pauseApps}}" as="a" hint-placeholder-count="2">
+                  <button onClick="{{a.remove}}" aria-label="Remove {{a.name}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #29304c; background: #13182a; color: #eceaf2; font-size: 13px">{{a.name}} ×</button>
+                </sc-for>
+                <button onClick="{{addApp}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px dashed #3a4466; background: transparent; color: #e2b4a6; font-size: 13px">+ Add app</button>
+              </div>
+            </div>
+            <span style="font-size: 12px; color: #878ca3">When a game starts, capture switches to the game. When it closes, capture goes back to the desktop. Clips are named after the app in focus, or "Desktop - date time".</span>
+          </sc-if>
+        </section>
+
+        <section style="display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 14px; background: #0b0f1a; border: 1px solid #1b2238">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Storage on this PC</h2>
+          <label for="cap-folder" style="font-size: 13px; color: #a3a8bd">Save clips to</label>
+          <div style="display: flex; gap: 8px">
+            <input id="cap-folder" value="D:\Videos\UniClip" style="flex: 1; height: 40px; border-radius: 9px; background: #13182a; border: 1px solid #29304c; color: #eceaf2; font-size: 16px; padding: 0 12px">
+            <button style="height: 40px; padding: 0 14px; border-radius: 9px; background: transparent; border: 1px solid #29304c; color: #eceaf2; font-size: 14px">Browse</button>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-size: 14px"><span>Clean up local copies</span><span style="color: #a3a8bd">After 30 days, only if on server</span></div>
+          <div style="display: flex; justify-content: space-between; font-size: 14px"><span>Keep under</span><span style="color: #a3a8bd">200 GB, oldest first</span></div>
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 14px; padding-top: 6px; border-top: 1px solid #141a2d"><span>Clips from Medal</span><a href="MedalImport.dc.html" style="color: #e2b4a6; text-decoration: none">Import from Medal</a></div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { on: true, len: 120, q: 20, listen: null, store: 'disk', desk: true, apps: ['Bitwarden', 'KeePassXC'] };
+  }
+  renderVals() {
+    const { on, len, q, listen, store, desk, apps } = this.state;
+    const pill = (sel) => ({ border: sel ? '#eceaf2' : '#29304c', bg: sel ? '#eceaf2' : 'transparent', fg: sel ? '#05070d' : '#cacde0' });
+    const lens = [[30, '30 s'], [60, '1 min'], [120, '2 min'], [300, '5 min'], [600, '10 min']].map(([v, label]) => ({ label, ...pill(v === len), pick: () => this.setState({ len: v }) }));
+    const quals = [[10, 'Light', '1080p30 · 10 Mbps'], [20, 'Balanced', '1080p60 · 20 Mbps'], [40, 'High', '1440p60 · 40 Mbps']].map(([v, label, sub]) => ({
+      label, sub,
+      border: v === q ? '#e2b4a6' : '#29304c',
+      bg: v === q ? 'rgba(226,180,166,.1)' : 'transparent',
+      pick: () => this.setState({ q: v }),
+    }));
+    const mb = Math.round((q * len) / 8 * 1.1);
+    const defs = [
+      ['save', 'Save clip', 'Saves the replay buffer', 'Alt + F10'],
+      ['shot', 'Screenshot', 'Full screen, PNG', 'Alt + F11'],
+      ['rec', 'Start or stop recording', 'For long sessions', 'Alt + F9'],
+      ['mark', 'Drop a marker', 'Shows on the trim timeline', 'Alt + M'],
+      ['mic', 'Mute mic in recording', 'Does not affect voice chat', 'Alt + N'],
+      ['open', 'Open UniClip', 'Jump to the newest clip', 'Alt + U'],
+    ];
+    const keys = defs.map(([id, label, hint, combo]) => {
+      const l = listen === id;
+      return {
+        label, hint,
+        combo: l ? 'Press keys…' : combo,
+        border: l ? '#e2b4a6' : '#29304c',
+        fg: l ? '#f0cfc4' : '#eceaf2',
+        cls: l ? 'listen' : '',
+        edit: () => this.setState({ listen: l ? null : id }),
+      };
+    });
+    const bufMB = Math.round((q * len / 8) * 1.1);
+    const sz = (m) => (m >= 1000 ? (m / 1000).toFixed(1) + ' GB' : m + ' MB');
+    const stores = [['disk', 'Disk', 'Default · low RAM'], ['ram', 'RAM', 'For slow HDDs · no disk writes']].map(([id, label, sub]) => ({
+      label, sub,
+      border: id === store ? '#e2b4a6' : '#29304c',
+      bg: id === store ? 'rgba(226,180,166,.1)' : 'transparent',
+      pick: () => this.setState({ store: id }),
+    }));
+    const freeMB = 9500;
+    const limit = Math.min(freeMB * 0.25, 4000);
+    const ramHeavy = store === 'ram' && bufMB > limit;
+    const gbH = Math.round(q * 3600 / 8 / 1000);
+    const extra = ['1Password', 'Banking app', 'Signal'].filter((x) => !apps.includes(x));
+    return {
+      desk,
+      deskSub: desk ? 'With no game running, the buffer records the whole monitor. Off by default.' : 'Off: the buffer pauses when no game is running.',
+      deskBg: desk ? '#e2b4a6' : '#2f3755',
+      deskX: desk ? 'translateX(20px)' : 'translateX(0)',
+      toggleDesk: () => this.setState({ desk: !desk }),
+      deskDisk: store === 'ram' ? 'RAM mode, no disk writes' : 'Writes all the time, about ' + gbH + ' GB/hour',
+      deskDiskColor: store === 'ram' ? '#86c2b0' : '#d9cdee',
+      pauseApps: apps.map((name) => ({ name, remove: () => this.setState({ apps: apps.filter((x) => x !== name) }) })),
+      addApp: () => extra.length && this.setState({ apps: [...apps, extra[0]] }),
+      stores,
+      storeNote: store === 'ram' ? (ramHeavy ? 'Over 25% of your free memory (9.5 GB free). Try a shorter buffer or Light.' : 'Estimated memory while the buffer runs') : '2 s segments on D:, about ' + Math.round(10 * q / 8) + ' MB write queue. App total about 120 MB RAM',
+      storeUse: store === 'ram' ? sz(bufMB) + ' RAM' : sz(bufMB) + ' on disk',
+      storeColor: ramHeavy ? '#b9a0dc' : '#eceaf2',
+      lens, quals, keys,
+      diskLabel: 'about ' + (mb >= 1000 ? (mb / 1000).toFixed(1) + ' GB' : mb + ' MB'),
+      swBg: on ? '#e2b4a6' : '#2f3755',
+      knobX: on ? 'translateX(20px)' : 'translateX(0)',
+      toggleBuf: () => this.setState({ on: !on }),
+      bufState: on ? 'on' : 'off',
+      dot: on ? '#e2b4a6' : '#878ca3',
+      statusLabel: on ? (desk ? 'Desktop clipping on · ' : '') + 'Buffer running · ' + (len >= 60 ? len / 60 + ' min' : len + ' s') + ' · ' + (store === 'ram' ? 'in RAM, about ' + sz(bufMB) : 'on disk, about 120 MB RAM total') : 'Buffer off · hotkey saves nothing',
+    };
+  }
+}
+</script>
+</body>
+</html>
