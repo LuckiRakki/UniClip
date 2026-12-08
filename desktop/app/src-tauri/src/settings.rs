@@ -16,6 +16,8 @@ pub struct Settings {
     /// FFmpeg encoder name, or "auto" to try AMF, then NVENC.
     pub encoder: String,
     pub clips_dir: PathBuf,
+    /// Capture the main monitor when no game is running (off: the buffer waits for a game).
+    pub desktop_clipping: bool,
 }
 
 impl Default for Settings {
@@ -27,6 +29,7 @@ impl Default for Settings {
             mbps: 20, // Balanced preset
             encoder: "auto".into(),
             clips_dir: PathBuf::from(std::env::var("USERPROFILE").unwrap_or_default()).join("Videos").join("UniClip"),
+            desktop_clipping: false,
         }
     }
 }

@@ -63,6 +63,11 @@ pub fn item_for_window(title_part: &str) -> Result<(GraphicsCaptureItem, String)
     Ok((unsafe { interop.CreateForWindow(hwnd)? }, title))
 }
 
+pub fn item_for_hwnd(hwnd: isize) -> Result<GraphicsCaptureItem> {
+    let interop = windows::core::factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()?;
+    unsafe { interop.CreateForWindow(HWND(hwnd as _)) }
+}
+
 pub fn item_for_primary_monitor() -> Result<GraphicsCaptureItem> {
     let mon = unsafe { MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY) };
     let interop = windows::core::factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()?;

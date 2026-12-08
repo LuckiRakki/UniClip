@@ -88,6 +88,7 @@ fn run(args: Args) -> Result<(), String> {
         mbps: args.mbps,
         encoder: args.encoder.clone(),
         out_dir: args.out.clone(),
+        name: "UniClip".into(),
         seg_dir: std::env::temp_dir().join("uniclip-spike-segments"),
     };
     let engine = Arc::new(Engine::start(

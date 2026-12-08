@@ -26,6 +26,8 @@ pub enum Target {
     PrimaryMonitor,
     /// First visible, non-minimized window whose title contains this text.
     WindowTitle(String),
+    /// A specific window (HWND as an integer), e.g. a detected game.
+    Window(isize),
 }
 
 #[derive(Clone, Debug)]
@@ -37,6 +39,8 @@ pub struct Config {
     pub mbps: u32,
     pub encoder: String,
     pub out_dir: PathBuf,
+    /// Clip file name prefix ("Fortnite", "Desktop").
+    pub name: String,
     pub seg_dir: PathBuf,
 }
 
@@ -115,6 +119,7 @@ fn run(cfg: Config, save: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::s
     let (device, d3d) = capture::create_device().map_err(|e| format!("D3D11 device: {e}"))?;
     let (item, name) = match &cfg.target {
         Target::WindowTitle(t) => capture::item_for_window(t).map_err(|e| e.to_string())?,
+        Target::Window(h) => (capture::item_for_hwnd(*h).map_err(|e| e.to_string())?, cfg.name.clone()),
         Target::PrimaryMonitor => (capture::item_for_primary_monitor().map_err(|e| e.to_string())?, "primary monitor".into()),
     };
     let size = item.Size().map_err(|e| e.to_string())?;
@@ -143,7 +148,7 @@ fn run(cfg: Config, save: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::s
 
     let (tx, rx) = sync_channel::<Msg>(QUEUE_SEGMENTS);
     let dropped = Arc::new(AtomicU64::new(0));
-    let buf = Buffer { mode: cfg.mode, clip_secs: cfg.clip_secs, seg_dir: cfg.seg_dir.clone(), out_dir: cfg.out_dir.clone(), info: enc.info(), on_event: on_event.clone() };
+    let buf = Buffer { mode: cfg.mode, clip_secs: cfg.clip_secs, seg_dir: cfg.seg_dir.clone(), out_dir: cfg.out_dir.clone(), name: cfg.name.clone(), info: enc.info(), on_event: on_event.clone() };
     let d2 = dropped.clone();
     let buf_thread = std::thread::Builder::new().name("uniclip-buffer".into()).spawn(move || buf.run(rx, &d2)).map_err(|e| e.to_string())?;
 
