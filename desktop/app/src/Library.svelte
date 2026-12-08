@@ -60,7 +60,7 @@
 
   {#if clips.length === 0}
     <div class="empty">
-      <p class="big">Press Alt + F10 in a game to save your first clip</p>
+      <p class="big">Press your Save clip hotkey in a game to save your first clip</p>
       <p>
         {#if status?.running}The replay buffer is running on {status.source}.
         {:else if status?.paused}The replay buffer is paused.

@@ -15,17 +15,16 @@ use std::time::Duration;
 
 use games::Game;
 use serde::Serialize;
-use settings::Settings;
+use settings::{Hotkeys, Settings};
 use tauri::menu::{CheckMenuItem, CheckMenuItemBuilder, MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_dialog::DialogExt;
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
 use uniclip_engine::{Config, Engine, Event, Mode, Target};
 
-const SAVE_HOTKEY: &str = "alt+F10";
 /// How often the foreground window is checked for a game.
 const WATCH_INTERVAL: Duration = Duration::from_secs(2);
 
@@ -59,6 +58,7 @@ struct AppState {
     thumbs_running: AtomicBool,
     pause_item: CheckMenuItem<tauri::Wry>,
     desktop_item: CheckMenuItem<tauri::Wry>,
+    save_item: tauri::menu::MenuItem<tauri::Wry>,
 }
 
 fn state(app: &AppHandle) -> tauri::State<'_, AppState> {
@@ -316,8 +316,10 @@ fn get_settings(app: AppHandle) -> Settings {
 /// Saves the settings and restarts the buffer if anything it uses changed.
 #[tauri::command(async)]
 fn set_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
-    let settings = settings.validated()?;
+    let mut settings = settings.validated()?;
     let st = state(&app);
+    // Hotkeys change only through set_hotkey.
+    settings.hotkeys = st.settings.lock().unwrap().hotkeys.clone();
     let old = std::mem::replace(&mut *st.settings.lock().unwrap(), settings.clone());
     settings.save(&st.settings_path).map_err(|e| e.to_string())?;
     let _ = st.desktop_item.set_checked(settings.desktop_clipping);
@@ -346,6 +348,131 @@ fn set_autostart(app: AppHandle, on: bool) -> Result<bool, String> {
     Ok(al.is_enabled().unwrap_or(false))
 }
 
+/// "alt+KeyU" -> "Alt+U", for menus and the UI.
+fn pretty_combo(combo: &str) -> String {
+    combo
+        .split('+')
+        .map(|k| {
+            let num = match k {
+                "NumpadMultiply" => Some("Num *".to_string()),
+                "NumpadSubtract" => Some("Num -".to_string()),
+                "NumpadAdd" => Some("Num +".to_string()),
+                "NumpadDivide" => Some("Num /".to_string()),
+                "NumpadDecimal" => Some("Num .".to_string()),
+                "NumpadEnter" => Some("Num Enter".to_string()),
+                _ => k.strip_prefix("Numpad").filter(|d| d.len() == 1).map(|d| format!("Num {d}")),
+            };
+            if let Some(n) = num {
+                return n;
+            }
+            let k = k.strip_prefix("Key").or_else(|| k.strip_prefix("Digit")).unwrap_or(k);
+            let mut c = k.chars();
+            c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+        })
+        .collect::<Vec<String>>()
+        .join("+")
+}
+
+fn run_action(app: &AppHandle, action: &str) {
+    match action {
+        "save_clip" => save_now(app),
+        "open_app" => open_window(app),
+        "pause" => {
+            let paused = state(app).status.lock().unwrap().paused;
+            set_paused(app, !paused);
+        }
+        "desktop_clipping" => {
+            let on = !state(app).settings.lock().unwrap().desktop_clipping;
+            set_desktop_clipping(app, on);
+        }
+        _ => {}
+    }
+}
+
+/// (Re)registers every bound hotkey from the settings. A combo another app owns stays unregistered;
+/// [`get_hotkeys`] reports it.
+fn register_hotkeys(app: &AppHandle) {
+    let gs = app.global_shortcut();
+    let _ = gs.unregister_all();
+    let hk = state(app).settings.lock().unwrap().hotkeys.clone();
+    for action in Hotkeys::ACTIONS {
+        let combo = hk.get(action).unwrap();
+        if combo.is_empty() {
+            continue;
+        }
+        let r = gs.on_shortcut(combo.as_str(), move |app, _s, event| {
+            if event.state() == ShortcutState::Pressed {
+                // Off the event loop: pausing joins the capture thread.
+                let app = app.clone();
+                std::thread::spawn(move || run_action(&app, action));
+            }
+        });
+        if let Err(e) = r {
+            eprintln!("could not register {combo}: {e}");
+        }
+    }
+    let label = if hk.save_clip.is_empty() { "Save clip".to_string() } else { format!("Save clip\t{}", pretty_combo(&hk.save_clip)) };
+    let _ = state(app).save_item.set_text(label);
+}
+
+#[derive(Serialize)]
+struct HotkeyRow {
+    action: &'static str,
+    combo: String,
+    label: String,
+    /// False when the combo is bound but another app already owns it.
+    ok: bool,
+}
+
+#[tauri::command]
+fn get_hotkeys(app: AppHandle) -> Vec<HotkeyRow> {
+    let hk = state(&app).settings.lock().unwrap().hotkeys.clone();
+    let gs = app.global_shortcut();
+    Hotkeys::ACTIONS
+        .iter()
+        .map(|&action| {
+            let combo = hk.get(action).unwrap().clone();
+            let ok = combo.is_empty() || combo.parse::<Shortcut>().is_ok_and(|s| gs.is_registered(s));
+            HotkeyRow { action, label: pretty_combo(&combo), combo, ok }
+        })
+        .collect()
+}
+
+/// Binds `combo` ("" unbinds) to `action`. Fails, changing nothing, if the combo is invalid,
+/// used by another UniClip action, or owned by another app.
+#[tauri::command]
+fn set_hotkey(app: AppHandle, action: String, combo: String) -> Result<(), String> {
+    if !combo.is_empty() {
+        combo.parse::<Shortcut>().map_err(|e| format!("{combo}: {e}"))?;
+    }
+    let st = state(&app);
+    let mut hk = st.settings.lock().unwrap().hotkeys.clone();
+    if let Some(other) = Hotkeys::ACTIONS.iter().find(|&&a| a != action && !combo.is_empty() && hk.get(a) == Some(&combo)) {
+        return Err(format!("{} is already used for {}", pretty_combo(&combo), other.replace('_', " ")));
+    }
+    let old = hk.clone();
+    hk.set(&action, combo.clone())?;
+    st.settings.lock().unwrap().hotkeys = hk;
+    register_hotkeys(&app);
+    if !combo.is_empty() && !combo.parse::<Shortcut>().is_ok_and(|s| app.global_shortcut().is_registered(s)) {
+        st.settings.lock().unwrap().hotkeys = old;
+        register_hotkeys(&app);
+        return Err(format!("Another app already uses {}", pretty_combo(&combo)));
+    }
+    let settings = st.settings.lock().unwrap().clone();
+    settings.save(&st.settings_path).map_err(|e| e.to_string())
+}
+
+/// Turns hotkeys off while the UI records a new combo, so pressing the current one doesn't fire it.
+#[tauri::command]
+fn suspend_hotkeys(app: AppHandle, suspend: bool) {
+    if suspend {
+        let _ = app.global_shortcut().unregister_all();
+    } else {
+        register_hotkeys(&app);
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         // Must be first: a second launch just opens the existing app's window.
@@ -362,7 +489,7 @@ fn main() {
                 let _ = settings.save(&settings_path);
             }
 
-            let save = MenuItemBuilder::with_id("save", "Save clip\tAlt+F10").build(app)?;
+            let save = MenuItemBuilder::with_id("save", "Save clip").build(app)?;
             let pause = CheckMenuItemBuilder::with_id("pause", "Pause buffer").build(app)?;
             let desktop = CheckMenuItemBuilder::with_id("desktop", "Desktop clipping").checked(settings.desktop_clipping).build(app)?;
             let autostart = CheckMenuItemBuilder::with_id("autostart", "Start with Windows")
@@ -382,6 +509,7 @@ fn main() {
                 thumbs_running: AtomicBool::new(false),
                 pause_item: pause.clone(),
                 desktop_item: desktop.clone(),
+                save_item: save.clone(),
             });
             allow_assets(&handle);
 
@@ -421,14 +549,7 @@ fn main() {
                 })
                 .build(app)?;
 
-            if let Err(e) = app.global_shortcut().on_shortcut(SAVE_HOTKEY, |app, _shortcut, event| {
-                if event.state() == ShortcutState::Pressed {
-                    save_now(app);
-                }
-            }) {
-                // Usually another clipper (Medal, a GPU overlay) already owns Alt+F10.
-                eprintln!("could not register {SAVE_HOTKEY}: {e}");
-            }
+            register_hotkeys(&handle);
 
             watch_games(handle);
             Ok(())
@@ -444,7 +565,10 @@ fn main() {
             set_settings,
             pick_folder,
             get_autostart,
-            set_autostart
+            set_autostart,
+            get_hotkeys,
+            set_hotkey,
+            suspend_hotkeys
         ])
         .build(tauri::generate_context!())
         .expect("error while building UniClip")
@@ -454,4 +578,17 @@ fn main() {
                 api.prevent_exit();
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn pretty_combos() {
+        assert_eq!(super::pretty_combo("alt+F10"), "Alt+F10");
+        assert_eq!(super::pretty_combo("ctrl+shift+KeyM"), "Ctrl+Shift+M");
+        assert_eq!(super::pretty_combo("alt+Digit1"), "Alt+1");
+        assert_eq!(super::pretty_combo(""), "");
+        assert_eq!(super::pretty_combo("NumpadMultiply"), "Num *");
+        assert_eq!(super::pretty_combo("ctrl+Numpad5"), "Ctrl+Num 5");
+    }
 }
