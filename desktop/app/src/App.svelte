@@ -20,7 +20,7 @@
   <h1>UniClip</h1>
   {#if status}
     <p class="state" class:running={status.running}>
-      {status.running ? 'Replay buffer running' : status.paused ? 'Replay buffer paused' : 'Replay buffer stopped'}
+      {status.running ? `Capturing ${status.source}` : status.paused ? 'Replay buffer paused' : 'Waiting for a game'}
     </p>
     {#if status.detail}<p class="muted">{status.detail}</p>{/if}
     {#if status.last_clip}<p class="muted">Last clip: {status.last_clip}</p>{/if}

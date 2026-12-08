@@ -65,6 +65,8 @@ pub struct Buffer {
     pub clip_secs: u32,
     pub seg_dir: PathBuf,
     pub out_dir: PathBuf,
+    /// File name prefix, e.g. "Fortnite" gives "Fortnite - 2026-12-08 15-30-12.mp4".
+    pub name: String,
     pub info: StreamInfo,
     pub on_event: crate::OnEvent,
 }
@@ -114,7 +116,7 @@ impl Buffer {
                 }
                 Msg::Save => {
                     let t = Instant::now();
-                    let path = self.out_dir.join(format!("UniClip - {}.mp4", timestamp()));
+                    let path = self.out_dir.join(format!("{} - {}.mp4", self.name, timestamp()));
                     match self.save(&held, &path) {
                         Ok(()) => {
                             println!("clip saved: {} ({:.0} ms)", path.display(), t.elapsed().as_secs_f64() * 1000.0);
