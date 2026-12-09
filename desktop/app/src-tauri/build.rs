@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 // every time this script runs, so it only reruns when something changed (unchanged DLLs aren't
 // rewritten); when it does, stop UniClip first.
 
-/// avformat needs avcodec and avutil; avcodec needs swresample. avfilter and avdevice aren't used.
-const LIBS: [&str; 5] = ["avcodec-", "avformat-", "avutil-", "swresample-", "swscale-"];
+/// avformat needs avcodec and avutil; avcodec needs swresample; avfilter runs the editor. avdevice isn't used.
+const LIBS: [&str; 6] = ["avcodec-", "avfilter-", "avformat-", "avutil-", "swresample-", "swscale-"];
 
 fn main() {
     println!("cargo:rerun-if-env-changed=FFMPEG_DIR");

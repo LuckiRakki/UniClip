@@ -2,6 +2,7 @@
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
   import Library from './Library.svelte';
+  import Clip from './Clip.svelte';
   import Settings from './Settings.svelte';
   import Capture from './Capture.svelte';
   import MedalImport from './MedalImport.svelte';
@@ -12,6 +13,8 @@
 
   let status = $state(null);
   let page = $state('library');
+  // The clip open in the viewer, over the Library.
+  let open = $state(null);
   let clips = $state([]);
   // False until the first list arrives, so the Library shows the spinner instead of "no clips".
   let loaded = $state(false);
@@ -79,7 +82,7 @@
 </script>
 
 {#snippet navlink(id, label, count)}
-  <button class="navlink" class:active={page === id} aria-current={page === id ? 'page' : undefined} onclick={() => (page = id)}>
+  <button class="navlink" class:active={page === id} aria-current={page === id ? 'page' : undefined} onclick={() => ((page = id), (open = null))}>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">{@html icons[id]}</svg>
     <span class="grow">{label}</span>
     {#if count !== undefined}<span class="count">{count}</span>{/if}
@@ -148,8 +151,10 @@
         <span class="muted">UniClip starts clipping as soon as you open a game.</span>
         <button onclick={() => saveSettings({ first_run_done: true })}>Start Clipping</button>
       </div>
+    {:else if page === 'library' && open}
+      {#key open.path}<Clip clip={open} onclose={() => (open = null)} onsaved={loadClips} />{/key}
     {:else if page === 'library'}
-      <Library {clips} {loaded} {status} {saveKey} onrenamed={loadClips} />
+      <Library {clips} {loaded} {status} {saveKey} onrenamed={loadClips} onopen={(c) => (open = c)} />
     {:else if page === 'capture'}
       <Capture {status} onchanged={() => (loadKeys(), loadClips())} />
     {:else}

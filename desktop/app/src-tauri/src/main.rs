@@ -6,6 +6,7 @@
 
 mod games;
 mod library;
+mod editor;
 mod medal;
 mod notify;
 mod overlay;
@@ -479,7 +480,9 @@ fn list_clips(app: AppHandle) -> Vec<library::Clip> {
 
 fn checked_clip(app: &AppHandle, path: &str) -> Result<PathBuf, String> {
     let s = state(app).settings.lock().unwrap().clone();
-    let dirs: Vec<&std::path::Path> = std::iter::once(&s.clips_dir).chain(&s.library_dirs).map(|d| d.as_path()).collect();
+    // Discord copies live in the app's data folder, outside the library.
+    let compressed = app.path().app_data_dir().map(|d| d.join("Compressed")).unwrap_or_default();
+    let dirs: Vec<&std::path::Path> = std::iter::once(&s.clips_dir).chain(&s.library_dirs).chain([&compressed]).map(|d| d.as_path()).collect();
     let p = PathBuf::from(path);
     if library::is_clip(&dirs, &p) { Ok(p) } else { Err("not a clip in the clips folder".into()) }
 }
@@ -489,6 +492,34 @@ fn open_clip(app: AppHandle, path: String) -> Result<(), String> {
     let p = checked_clip(&app, &path)?;
     // explorer.exe opens a file with its default app (the user's video player).
     std::process::Command::new("explorer").arg(p).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+fn clip_info(app: AppHandle, path: String) -> Result<uniclip_engine::edit::Info, String> {
+    uniclip_engine::edit::probe(&checked_clip(&app, &path)?)
+}
+
+#[tauri::command]
+fn compress_plan(mb: u32, secs: f64, height: u32, fps: f64) -> uniclip_engine::edit::Plan {
+    uniclip_engine::edit::compress_plan(mb as u64 * 1_000_000, secs, height, fps)
+}
+
+/// Starts a trim or Discord export in the background; progress arrives as "export" events.
+#[tauri::command]
+fn export_clip(app: AppHandle, path: String, edit: editor::EditIn, kind: editor::Kind, target_mb: u32, overwrite: bool) -> Result<(), String> {
+    let p = checked_clip(&app, &path)?;
+    let encoders = state(&app).settings.lock().unwrap().encoders();
+    editor::export(app, p, edit, kind, target_mb, overwrite, encoders)
+}
+
+#[tauri::command]
+fn cancel_export() {
+    editor::CANCEL.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+fn copy_clip_file(app: AppHandle, path: String) -> Result<(), String> {
+    editor::copy_files_to_clipboard(&[&checked_clip(&app, &path)?])
 }
 
 #[tauri::command]
@@ -796,6 +827,11 @@ fn main() {
             list_clips,
             open_clip,
             show_clip,
+            clip_info,
+            compress_plan,
+            export_clip,
+            cancel_export,
+            copy_clip_file,
             get_settings,
             set_settings,
             pick_folder,
