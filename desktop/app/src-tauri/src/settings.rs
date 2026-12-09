@@ -33,6 +33,9 @@ pub struct Settings {
     pub save_sound: bool,
     /// Show "Clipping is on" over a game when its buffer starts.
     pub game_overlay: bool,
+    /// Setup was finished or skipped. Settings files from before the wizard count as done.
+    #[serde(default = "done")]
+    pub first_run_done: bool,
     /// User renames: detected game name (or its folder name) to the name the user picked.
     pub game_names: BTreeMap<String, String>,
 }
@@ -86,6 +89,10 @@ impl Hotkeys {
     }
 }
 
+fn done() -> bool {
+    true
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -105,6 +112,7 @@ impl Default for Settings {
             save_sound: true,
             game_overlay: true,
             game_names: BTreeMap::new(),
+            first_run_done: false,
         }
     }
 }
@@ -150,5 +158,17 @@ impl Settings {
         } else {
             vec![self.encoder.clone()]
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Settings;
+
+    #[test]
+    fn first_run_only_for_new_installs() {
+        assert!(!Settings::default().first_run_done);
+        let old: Settings = serde_json::from_str(r#"{"mic": true}"#).unwrap();
+        assert!(old.first_run_done);
     }
 }

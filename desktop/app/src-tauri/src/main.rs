@@ -700,6 +700,10 @@ fn main() {
                 .build(app)?;
 
             register_hotkeys(&handle);
+            // A new install opens straight into setup instead of hiding in the tray.
+            if !state(&handle).settings.lock().unwrap().first_run_done {
+                open_window(&handle);
+            }
 
             watch_games(handle);
             Ok(())
