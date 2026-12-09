@@ -6,6 +6,7 @@
 
 mod games;
 mod library;
+mod overlay;
 mod settings;
 mod sound;
 
@@ -115,7 +116,7 @@ fn on_engine_event(app: AppHandle) -> uniclip_engine::OnEvent {
 /// Stops the current engine and starts one for `source` (or none for Nothing).
 fn switch_to(app: &AppHandle, source: Source) {
     stop_engine(app);
-    *state(app).source.lock().unwrap() = source.clone();
+    let was = std::mem::replace(&mut *state(app).source.lock().unwrap(), source.clone());
     let settings = state(app).settings.lock().unwrap().clone();
     let (target, name) = match &source {
         Source::Nothing => {
@@ -161,6 +162,13 @@ fn switch_to(app: &AppHandle, source: Source) {
                     s.source = Some(label);
                     s.detail = Some(detail);
                 });
+                // Once per game launch, not on restarts for settings changes or retries.
+                if let Source::Game(g) = &source {
+                    let same = matches!(&was, Source::Game(o) if o.pid == g.pid);
+                    if settings.game_overlay && !same {
+                        overlay::show(app, g.hwnd, &format!("Clipping is on · {}", g.name), &overlay_hint(&settings));
+                    }
+                }
                 return;
             }
             Err(e) => last_err = e,
@@ -426,6 +434,12 @@ fn set_autostart(app: AppHandle, on: bool) -> Result<bool, String> {
 }
 
 /// "alt+KeyU" -> "Alt+U", for menus and the UI.
+/// "Num - saves the last 2:00", or how long is kept when Save clip has no hotkey.
+fn overlay_hint(s: &Settings) -> String {
+    let kept = format!("{}:{:02}", s.clip_secs / 60, s.clip_secs % 60);
+    if s.hotkeys.save_clip.is_empty() { format!("Keeping the last {kept}") } else { format!("{} saves the last {kept}", pretty_combo(&s.hotkeys.save_clip)) }
+}
+
 fn pretty_combo(combo: &str) -> String {
     combo
         .split('+')
