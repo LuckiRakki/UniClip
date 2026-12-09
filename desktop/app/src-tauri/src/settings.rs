@@ -44,6 +44,10 @@ pub struct Settings {
     pub game_overlay: bool,
     /// "midnight", "galaxy" or "light".
     pub theme: String,
+    /// Clip Carousel at the top of the Library, its auto-scroll, and whether it was last muted.
+    pub carousel: bool,
+    pub carousel_auto: bool,
+    pub carousel_muted: bool,
     /// Setup was finished or skipped. Settings files from before the wizard count as done.
     #[serde(default = "done")]
     pub first_run_done: bool,
@@ -143,6 +147,9 @@ impl Default for Settings {
             save_sound: true,
             game_overlay: true,
             theme: "midnight".into(),
+            carousel: true,
+            carousel_auto: true,
+            carousel_muted: true,
             game_names: BTreeMap::new(),
             pinned_games: Vec::new(),
             // Common password managers; the list is the user's to change.

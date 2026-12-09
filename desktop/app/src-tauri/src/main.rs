@@ -664,6 +664,12 @@ fn tray_action(app: AppHandle, action: String) {
 }
 
 #[tauri::command]
+fn clip_viewed(app: AppHandle, path: String) -> Result<(), String> {
+    state(&app).meta.count(&checked_clip(&app, &path)?, None);
+    Ok(())
+}
+
+#[tauri::command]
 fn toggle_recording(app: AppHandle) {
     run_action(&app, "record");
 }
@@ -1001,6 +1007,7 @@ fn main() {
             set_clip_game,
             open_game_folder,
             toggle_recording,
+            clip_viewed,
             tray_action,
             open_in_app,
             take_pending_open,

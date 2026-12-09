@@ -44,6 +44,10 @@
             </button>
           {/each}
         </div>
+        <div class="row">
+          <div class="what"><span>Clip Carousel</span><small>Featured clips playing at the top of the Library</small></div>
+          <button class="switch" role="switch" aria-label="Show Clip Carousel" aria-checked={s.carousel} onclick={() => saveSettings({ carousel: !s.carousel })}></button>
+        </div>
       </section>
       <section class="panel">
         <h2>App</h2>

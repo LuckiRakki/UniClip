@@ -1,4 +1,7 @@
 <script>
+  import Carousel from './Carousel.svelte';
+  import StatsStrip from './StatsStrip.svelte';
+  import { settings } from './settings.svelte.js';
   // Library (mockup: Library.dc.html). Carousel, stats, selection, sync badges and the other filter
   // chips arrive with their features.
   import { invoke, convertFileSrc } from '@tauri-apps/api/core';
@@ -192,6 +195,11 @@
       <span class="hint">Moves its clips folder and names future clips this way too.</span>
       {#if renameError}<span class="error" role="alert">{renameError}</span>{/if}
     </form>
+  {/if}
+
+  {#if view === 'library' && !query && !game && loaded && clips.length}
+    {#if settings.value?.carousel !== false}<Carousel {clips} onopen={(c) => onopen?.(c)} />{/if}
+    <StatsStrip {clips} />
   {/if}
 
   {#if view === 'collections'}

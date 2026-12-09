@@ -159,6 +159,8 @@ fn run(app: &AppHandle, path: &Path, e: EditIn, kind: Kind, target_mb: u32, over
             if clipboard {
                 copy_files_to_clipboard(&[&out])?;
             }
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+            crate::state(app).meta.count(path, Some(now));
         }
     }
     if overwrite && kind != Kind::Discord {
