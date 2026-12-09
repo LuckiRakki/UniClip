@@ -42,6 +42,8 @@ pub struct Settings {
     pub save_sound: bool,
     /// Show "Clipping is on" over a game when its buffer starts.
     pub game_overlay: bool,
+    /// "midnight", "galaxy" or "light".
+    pub theme: String,
     /// Setup was finished or skipped. Settings files from before the wizard count as done.
     #[serde(default = "done")]
     pub first_run_done: bool,
@@ -140,6 +142,7 @@ impl Default for Settings {
             hotkeys: Hotkeys::default(),
             save_sound: true,
             game_overlay: true,
+            theme: "midnight".into(),
             game_names: BTreeMap::new(),
             pinned_games: Vec::new(),
             // Common password managers; the list is the user's to change.
@@ -164,6 +167,9 @@ impl Settings {
 
     /// Rejects values the engine can't use (the UI only offers valid ones; settings.json may not).
     pub fn validated(mut self) -> Result<Self, String> {
+        if !["midnight", "galaxy", "light"].contains(&self.theme.as_str()) {
+            self.theme = "midnight".into();
+        }
         if !["disk", "ram"].contains(&self.buffer_mode.as_str()) {
             return Err(format!("unknown buffer mode {}", self.buffer_mode));
         }

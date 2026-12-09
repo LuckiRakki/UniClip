@@ -138,7 +138,7 @@
   }
   .bind.recording {
     border-color: var(--accent);
-    color: #f0cfc4;
+    color: var(--accent);
     animation: listen 1s ease-in-out infinite;
   }
   @keyframes listen {

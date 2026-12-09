@@ -1,6 +1,6 @@
 <script>
   // Settings (mockup: Settings.dc.html): how UniClip runs on this PC. Capture settings live on the
-  // Capture & hotkeys page. Theme, Orbit and Library sections arrive with those features.
+  // Capture & hotkeys page.
   import { invoke } from '@tauri-apps/api/core';
   import { settings, loadSettings, saveSettings } from './settings.svelte.js';
 
@@ -12,6 +12,12 @@
   });
 
   let s = $derived(settings.value);
+  // Preview colors from the Settings board: page, sidebar, a card and its line.
+  const themes = [
+    ['midnight', 'Midnight', 'Default', '#05070d', '#080b14', '#1a2032'],
+    ['galaxy', 'Galaxy', 'Lighter Indigo', '#0b111c', '#0e1626', '#24304a'],
+    ['light', 'Light', 'For Bright Rooms', '#f3f5f9', '#e7eaf2', '#d5dae6'],
+  ];
 </script>
 
 <div class="page">
@@ -25,6 +31,20 @@
 
   {#if s}
     <div class="col">
+      <section class="panel">
+        <h2>Appearance</h2>
+        <div class="themes" role="radiogroup" aria-label="Theme">
+          {#each themes as [id, name, note, bg, side, card] (id)}
+            <button class="theme" role="radio" aria-checked={s.theme === id} onclick={() => saveSettings({ theme: id })}>
+              <span class="preview" style:background={bg}>
+                <span class="side" style:background={side}></span>
+                <span class="cards"><i style:background={card}></i><i style:background={card}></i><i style:background={card}></i></span>
+              </span>
+              <b>{name}</b><small>{note}</small>
+            </button>
+          {/each}
+        </div>
+      </section>
       <section class="panel">
         <h2>App</h2>
         <div>
@@ -58,6 +78,52 @@
     flex-direction: column;
     gap: 20px;
     max-width: 1020px;
+  }
+  .themes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  .theme {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 10px;
+    text-align: left;
+    color: var(--text);
+    font-weight: 400;
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+  }
+  .theme[aria-checked='true'] {
+    border-color: var(--accent);
+  }
+  .theme small {
+    color: var(--text-dim);
+  }
+  .preview {
+    display: flex;
+    width: 100%;
+    height: 84px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+  }
+  .side {
+    width: 22%;
+  }
+  .cards {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 12px 10px;
+  }
+  .cards i {
+    border-radius: 4px;
   }
   .error {
     margin: 0;

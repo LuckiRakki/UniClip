@@ -13,6 +13,7 @@ export async function saveSettings(change) {
     await invoke('set_settings', { settings: next });
     settings.value = next;
     settings.error = '';
+    document.documentElement.dataset.theme = next.theme ?? 'midnight';
     return true;
   } catch (e) {
     settings.error = String(e);

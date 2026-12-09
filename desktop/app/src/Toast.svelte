@@ -63,7 +63,7 @@
     border-radius: 14px;
     border: 1px solid transparent;
     background:
-      linear-gradient(rgba(16, 21, 37, 0.97), rgba(16, 21, 37, 0.97)) padding-box,
+      linear-gradient(var(--glass), var(--glass)) padding-box,
       linear-gradient(135deg, rgba(196, 127, 160, 0.7), rgba(127, 141, 224, 0.5)) border-box;
     display: flex;
     flex-direction: column;
@@ -136,7 +136,7 @@
     color: var(--peach);
   }
   .err {
-    color: #f3a3a3;
+    color: var(--danger);
   }
   @keyframes enter {
     from {

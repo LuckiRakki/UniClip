@@ -206,7 +206,7 @@
     margin-bottom: 18px;
     border-radius: 12px;
     border: 1px solid var(--line-2);
-    background: rgba(19, 24, 42, 0.7);
+    background: var(--surface);
   }
   .layout {
     display: grid;
@@ -237,7 +237,7 @@
     text-align: left;
     color: var(--text);
     font-weight: 400;
-    background: rgba(11, 15, 26, 0.85);
+    background: var(--glass);
     border: 1px solid var(--line);
     border-radius: 14px;
   }
@@ -331,7 +331,7 @@
     min-width: 0;
   }
   .error {
-    color: #f0a0a0;
+    color: var(--danger);
   }
   .empty {
     text-align: center;

@@ -321,8 +321,8 @@
     align-items: center;
     gap: 12px;
     padding: 0 28px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-    background: rgba(5, 7, 13, 0.85);
+    border-bottom: 1px solid var(--line-soft);
+    background: var(--scrim);
     backdrop-filter: blur(8px);
   }
   .grow {
@@ -415,7 +415,7 @@
   .chips button.on {
     border-color: var(--text);
     background: var(--text);
-    color: #05070d;
+    color: var(--bg);
   }
   .grid {
     list-style: none;
@@ -440,7 +440,7 @@
     aspect-ratio: 16 / 9;
     border-radius: 10px;
     overflow: hidden;
-    background: linear-gradient(150deg, #262d47, #0e1220);
+    background: var(--placeholder);
     transition: box-shadow 180ms ease;
   }
   .card:hover .thumb {
@@ -470,6 +470,7 @@
     padding: 0 7px;
     border-radius: 6px;
     background: rgba(5, 7, 13, 0.85);
+    color: #fff;
     font-size: 12px;
     font-weight: 600;
     display: flex;
@@ -486,7 +487,7 @@
     border-radius: 7px;
     display: grid;
     place-items: center;
-    color: var(--text);
+    color: #fff;
     background: rgba(5, 7, 13, 0.78);
     opacity: 0;
     transition: opacity 150ms ease;
@@ -590,7 +591,7 @@
     padding: 10px 14px;
     border-radius: 14px;
     border: 1px solid var(--line-2);
-    background: rgba(13, 17, 30, 0.96);
+    background: var(--glass);
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
   }
   .selbar .count {
@@ -605,7 +606,7 @@
   }
   .danger,
   .danger-link {
-    color: #f0a0a0 !important;
+    color: var(--danger) !important;
   }
   .danger-link {
     background: none;
