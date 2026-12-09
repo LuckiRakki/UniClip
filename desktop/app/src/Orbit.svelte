@@ -33,7 +33,6 @@
   let zoomLabel = $state('100%');
   let hover = $state(null); // { clip, x, y, w }
   let labels = $state([]);
-  let frame = $state(0); // hover preview frame
 
   const animate = $derived(settings.value?.orbit_animate ?? true);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -476,13 +475,11 @@
       set();
       b.addEventListener('chargingchange', set);
     });
-    const preview = setInterval(() => hover && (frame = (frame + 1) % 12), 450);
     wake();
     return () => {
       for (const ev of ['focus', 'blur']) removeEventListener(ev, update);
       document.removeEventListener('visibilitychange', update);
       ro.disconnect();
-      clearInterval(preview);
       cancelAnimationFrame(raf);
       battery = null;
       for (const tx of textures) gl.deleteTexture(tx.tex);
@@ -517,7 +514,6 @@
     const p = hitTest(...mouse);
     if (p?.n.c.path !== hover?.clip.path) {
       hover = p ? { clip: p.n.c, x: p.X, y: p.Y } : null;
-      frame = 0;
       wake();
     }
   }
@@ -595,8 +591,11 @@
     {#if hover}
       {#key hover.clip.path}
         <div class="pop" style:left="{hover.x}px" style:top="{hover.y}px">
-          <div class="frame" style:background-image={hover.clip.preview ? `url(${convertFileSrc(hover.clip.preview)})` : `url(${convertFileSrc(hover.clip.thumb)})`} style:background-size={hover.clip.preview ? '1200% 100%' : 'cover'} style:background-position-x={hover.clip.preview ? `${(frame / 11) * 100}%` : 'center'}>
-            {#if hover.clip.preview}<span class="badge"><i></i>Playing · Muted</span>{/if}
+          <div class="frame" style:background-image="url({convertFileSrc(hover.clip.thumb)})">
+            {#if hover.clip.kind === 'clip'}
+              <video src={convertFileSrc(hover.clip.path)} autoplay loop muted playsinline></video>
+              <span class="badge"><i></i>Playing · Muted</span>
+            {/if}
             {#if hover.clip.duration}<span class="dur">{formatDuration(hover.clip.duration)}</span>{/if}
           </div>
           <div class="meta">
@@ -717,8 +716,17 @@
       scale: 0.45;
     }
   }
+  .frame video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
   .frame {
     position: relative;
+    background-size: cover;
+    background-position: center;
     aspect-ratio: 16 / 9;
     background-color: #0e1220;
   }
