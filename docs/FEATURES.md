@@ -118,6 +118,7 @@ _New items go here with a suggested phase and any knock-on effects. "Suggested" 
 | **Desktop clipping toggle**: clip your desktop and non-game apps, not just games | 8 Dec | P1 | Yes, new P1 item; replaces the separate "pause buffer when no game is running" option | Yes, new switch in Capture & hotkeys and the tray menu | See "Desktop clipping" below. |
 | **Game folders and game view**: clips saved in a folder per game, library sorted and filtered by game with its icon | 8 Dec | P1 (folders, game filter with icons); P2 (Games view, rename/merge, custom icons) | Yes, extends P1 game detection | Yes, game list with icons in the sidebar or Library, game icon on cards | See "Game folders" below. |
 | **Game name fixer**: show the real game title, not the exe or folder name ("GarrysMod" becomes "Garry's Mod") | 8 Dec | P1 (local lookups, rename); P2 (rename/merge in the Games view) | Yes, extends P1 game detection | Small: a Rename option on the game filter and clip | See "Game name fixer" below. |
+| **Audio source toggles**: turn game, system sound, Discord and mic on or off, and choose combined or separate tracks | 8 Dec | P1 | Yes, extends the P1 audio item; needs per-app capture for game and Discord | Yes, Audio section in Settings | See "Audio sources" below. |
 | **Orbit**: a new first tab above Library, a 3D space "clip galaxy" you fly around; hover a clip to expand and play it | 8 Dec | P2 (after the hover-preview sprites); polish and more shapes in P5 | Yes, new P2 item | Yes, new start tab, sidebar entry above Library, settings toggle | See "Orbit" below. |
 | **Clip Carousel** at the top of Library: featured clips of the week or month, each plays its highlight then moves on | 8 Dec | P2 (with markers and hover previews) | Yes, new P2 item | Yes, new Library header component, settings | See "Clip Carousel" below. |
 | **Idea: voice recognition ("who's talking")**: name each voice once, then their face shows whenever they talk in a clip | 8 Dec | Idea, after v1.0 (P5+). Prep in P1: voice chat on its own audio track. Discord login (`identify`) could land with Rich Presence in P4 | Not yet; one small P1 prep item | Yes, later: faces on the timeline and player, a People page, Discord bot setup in Server settings, a member picker | See "Voice recognition" below. |
@@ -189,6 +190,22 @@ Lucki's test showed Garry's Mod clips filed as "GarrysMod", because the name cam
 - **Manual rename** as the fallback: rename a game from the Library's game filter or from a clip ("This is <Game>"). The fix is remembered per exe, so later clips land in the right folder, and existing clips move to the renamed folder.
 - **Existing folders:** when a better name is found for a game that already has a folder, move its clips to the new folder once (same as a rename).
 - Feeds the folder name, the clip file name, the Library filter and, later, the server and Discord status.
+
+### Audio sources (added 8 Dec 2026)
+Lucki wants to pick exactly what ends up in a clip and how it's laid out.
+
+- **Sources, each with its own switch:**
+  - **Game:** only the captured game's sound, using per-app capture (Windows 10 2004 or later).
+  - **Discord:** only Discord's output, so friends can be muted or turned down in an editor. Per-app capture of Discord's process.
+  - **System sound:** everything else the speakers play (music, browser, notifications). Today's "Game and system" track, minus game and Discord once those are split out.
+  - **Microphone:** the default mic, or a chosen one.
+- **Track layout** (one setting):
+  - **Combined:** one track with every enabled source mixed. Smallest files, plays everywhere.
+  - **Separate:** one track per source, for editing.
+  - **Both** (default, current behavior): the mixed track first so players hear everything, then each source on its own named track.
+- **Volume per source in the mix** is a later nice-to-have; separate tracks already allow this in an editor.
+- Settings shows what each layout means for file size (each extra AAC track is about 1.2 MB per minute).
+- Falls back cleanly: if per-app capture isn't available, Game and Discord are merged into System sound and the switches say so.
 
 ### Desktop clipping (added 8 Dec 2026)
 Goal: clip anything on screen, not only games, with one switch to turn it on or off.

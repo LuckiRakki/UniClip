@@ -229,6 +229,7 @@ Rough sizes assume one developer working part-time. Treat them as relative effor
 - Replay buffer with configurable length, resolution, FPS, bitrate and encoder.
 - Buffer mode setting: Disk (default) or RAM, with the memory estimate, live usage, and the "drive can't keep up" warning.
 - Audio: system + mic on separate tracks.
+- **Audio source toggles** (details in FEATURES.md): switch each source on or off (game, system sound, Discord, mic), and choose one combined track, separate tracks, or both (mixed track first, then each source).
 - Optional per-app audio capture so voice chat (e.g. Discord) gets its own track, separate from game sound. Useful on its own for muting friends in the editor, and the groundwork for the voice recognition idea below.
 - Hotkeys beyond Save clip: Screenshot (PNG of the game window, saved to the same library), Mute mic, Open UniClip.
 - Storage: clips folder choice, size cap, and a "disk nearly full" warning.
