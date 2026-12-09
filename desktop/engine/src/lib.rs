@@ -50,9 +50,12 @@ pub struct Config {
     pub system_audio: bool,
     /// Record the default microphone as its own track.
     pub mic: bool,
+    /// Record Discord (if running when capture starts) as its own track, and leave it out of the system track.
+    pub discord: bool,
     /// Live volumes in percent; the app keeps these and can change them while capture runs.
     pub system_gain: audio::Gain,
     pub mic_gain: audio::Gain,
+    pub discord_gain: audio::Gain,
 }
 
 #[derive(Debug)]
@@ -200,12 +203,24 @@ fn run(cfg: Config, save: Arc<AtomicBool>, shot: Arc<AtomicBool>, stop: Arc<Atom
     let mut tracks = vec![enc.track()];
     let mut audio = Vec::new();
     let mut audio_note = String::new();
-    for (on, src, gain) in [(cfg.system_audio, audio::Source::System, &cfg.system_gain), (cfg.mic, audio::Source::Mic, &cfg.mic_gain)] {
+    // shortcut: Discord is looked up once per capture start; if it opens later it stays in the system track until the next game.
+    let discord = if cfg.discord { audio::find_app(&["Discord.exe", "DiscordPTB.exe", "DiscordCanary.exe"]) } else { None };
+    let sources = [
+        (cfg.system_audio, audio::Source::System { exclude: discord }, &cfg.system_gain),
+        (discord.is_some(), audio::Source::App { pid: discord.unwrap_or(0), name: "Discord" }, &cfg.discord_gain),
+        (cfg.mic, audio::Source::Mic, &cfg.mic_gain),
+    ];
+    for (on, src, gain) in sources {
         if !on {
             continue;
         }
         let tap = Some((audio.len(), mtx.clone()));
-        match audio::Audio::start(src, tracks.len() as u8, t0, atx.clone(), tap, gain.clone()) {
+        let mut started = audio::Audio::start(src, tracks.len() as u8, t0, atx.clone(), tap.clone(), gain.clone());
+        // Per-app capture needs Windows 10 2004+; without it, record everything in one track.
+        if let (Err(_), audio::Source::System { exclude: Some(_) }) = (&started, src) {
+            started = audio::Audio::start(audio::Source::System { exclude: None }, tracks.len() as u8, t0, atx.clone(), tap, gain.clone());
+        }
+        match started {
             Ok(a) => {
                 tracks.push(a.track.clone());
                 audio.push(a);

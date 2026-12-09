@@ -27,9 +27,12 @@ pub struct Settings {
     pub system_audio: bool,
     /// Default microphone on its own track. Off by default: nobody expects their voice in a clip.
     pub mic: bool,
+    /// Discord on its own track (and out of the system track) when it's running.
+    pub discord_audio: bool,
     /// Volumes in percent, 0 to 200. They change live, without restarting the buffer.
     pub system_volume: u32,
     pub mic_volume: u32,
+    pub discord_volume: u32,
     pub hotkeys: Hotkeys,
     /// Play a short chime when a clip is saved.
     pub save_sound: bool,
@@ -109,8 +112,10 @@ impl Default for Settings {
             desktop_clipping: false,
             system_audio: true,
             mic: false,
+            discord_audio: true,
             system_volume: 100,
             mic_volume: 100,
+            discord_volume: 100,
             hotkeys: Hotkeys::default(),
             save_sound: true,
             game_overlay: true,
@@ -142,6 +147,7 @@ impl Settings {
         self.mbps = self.mbps.clamp(2, 150);
         self.system_volume = self.system_volume.min(200);
         self.mic_volume = self.mic_volume.min(200);
+        self.discord_volume = self.discord_volume.min(200);
         if self.clips_dir.as_os_str().is_empty() {
             return Err("clips folder is empty".into());
         }
@@ -150,8 +156,8 @@ impl Settings {
 
     /// True if the running buffer has to restart to pick up `other`'s values.
     pub fn capture_differs(&self, other: &Settings) -> bool {
-        (&self.buffer_mode, self.clip_secs, self.fps, self.mbps, &self.encoder, &self.clips_dir, self.system_audio, self.mic)
-            != (&other.buffer_mode, other.clip_secs, other.fps, other.mbps, &other.encoder, &other.clips_dir, other.system_audio, other.mic)
+        (&self.buffer_mode, self.clip_secs, self.fps, self.mbps, &self.encoder, &self.clips_dir, self.system_audio, self.mic, self.discord_audio)
+            != (&other.buffer_mode, other.clip_secs, other.fps, other.mbps, &other.encoder, &other.clips_dir, other.system_audio, other.mic, other.discord_audio)
     }
 
     pub fn encoders(&self) -> Vec<String> {

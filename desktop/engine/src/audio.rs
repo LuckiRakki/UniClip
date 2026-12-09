@@ -8,6 +8,7 @@ use std::ptr::null_mut;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::collections::VecDeque;
+use windows::core::Interface;
 use std::sync::mpsc::{Receiver, Sender, sync_channel};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -43,9 +44,84 @@ fn apply_gain(s: &[f32], percent: u32) -> Option<Vec<f32>> {
 
 #[derive(Clone, Copy, Debug)]
 pub enum Source {
-    /// Everything the default speakers play (game, voice chat, music).
-    System,
+    /// Everything the default speakers play (game, voice chat, music), minus one app's process
+    /// tree when `exclude` is set (that app gets its own track).
+    System { exclude: Option<u32> },
+    /// One app's sound (Discord): process `pid` and its children.
+    App { pid: u32, name: &'static str },
     Mic,
+}
+
+/// Completion callback for ActivateAudioInterfaceAsync; must be agile (it's called on any thread).
+#[windows::core::implement(IActivateAudioInterfaceCompletionHandler, windows::Win32::System::Com::IAgileObject)]
+struct Activated(std::sync::mpsc::SyncSender<()>);
+
+impl IActivateAudioInterfaceCompletionHandler_Impl for Activated_Impl {
+    fn ActivateCompleted(&self, _op: windows::core::Ref<IActivateAudioInterfaceAsyncOperation>) -> windows::core::Result<()> {
+        let _ = self.0.try_send(());
+        Ok(())
+    }
+}
+
+impl windows::Win32::System::Com::IAgileObject_Impl for Activated_Impl {}
+
+/// An audio client that captures only process `pid`'s tree (or everything but it).
+/// Needs Windows 10 2004 or later.
+fn process_loopback(pid: u32, include: bool) -> windows::core::Result<IAudioClient> {
+    use std::mem::ManuallyDrop;
+    use windows::Win32::System::Com::StructuredStorage::{PROPVARIANT, PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0};
+    use windows::Win32::System::Com::BLOB;
+    use windows::Win32::System::Variant::VT_BLOB;
+    let params = AUDIOCLIENT_ACTIVATION_PARAMS {
+        ActivationType: AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
+        Anonymous: AUDIOCLIENT_ACTIVATION_PARAMS_0 {
+            ProcessLoopbackParams: AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS {
+                TargetProcessId: pid,
+                ProcessLoopbackMode: if include { PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE } else { PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE },
+            },
+        },
+    };
+    // Never dropped: PROPVARIANT's Drop would free the blob, which points at `params` on the stack.
+    let prop = ManuallyDrop::new(PROPVARIANT {
+        Anonymous: PROPVARIANT_0 {
+            Anonymous: ManuallyDrop::new(PROPVARIANT_0_0 {
+                vt: VT_BLOB,
+                Anonymous: PROPVARIANT_0_0_0 { blob: BLOB { cbSize: size_of::<AUDIOCLIENT_ACTIVATION_PARAMS>() as u32, pBlobData: &params as *const _ as *mut u8 } },
+                ..Default::default()
+            }),
+        },
+    });
+    let (tx, rx) = sync_channel(1);
+    let handler: IActivateAudioInterfaceCompletionHandler = Activated(tx).into();
+    unsafe {
+        let op = ActivateAudioInterfaceAsync(VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, &IAudioClient::IID, Some(&*prop), &handler)?;
+        // `prop` (and `params`) must live until the callback; we wait for it right here.
+        rx.recv_timeout(Duration::from_secs(5)).map_err(|_| windows::core::Error::from(windows::Win32::Foundation::E_FAIL))?;
+        let mut hr = windows::core::HRESULT(0);
+        let mut unk = None;
+        op.GetActivateResult(&mut hr, &mut unk)?;
+        hr.ok()?;
+        unk.ok_or_else(|| windows::core::Error::from(windows::Win32::Foundation::E_FAIL))?.cast()
+    }
+}
+
+/// Process id of the main `exe` process (the one whose parent isn't the same app), if running.
+pub fn find_app(exes: &[&str]) -> Option<u32> {
+    use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
+    let mut procs = Vec::new();
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?;
+        let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut ok = Process32FirstW(snap, &mut e).is_ok();
+        while ok {
+            let len = e.szExeFile.iter().position(|&c| c == 0).unwrap_or(e.szExeFile.len());
+            procs.push((e.th32ProcessID, e.th32ParentProcessID, String::from_utf16_lossy(&e.szExeFile[..len]).to_lowercase()));
+            ok = Process32NextW(snap, &mut e).is_ok();
+        }
+        let _ = windows::Win32::Foundation::CloseHandle(snap);
+    }
+    let is_app = |name: &str| exes.iter().any(|x| x.eq_ignore_ascii_case(name));
+    procs.iter().find(|(_, parent, name)| is_app(name) && !procs.iter().any(|(pid, _, n)| pid == parent && is_app(n))).map(|p| p.0)
 }
 
 pub struct Audio {
@@ -103,16 +179,27 @@ fn qpc_secs() -> f64 {
     c as f64 / f as f64
 }
 
+struct CloseOnDrop(windows::Win32::Foundation::HANDLE);
+impl Drop for CloseOnDrop {
+    fn drop(&mut self) {
+        let _ = unsafe { windows::Win32::Foundation::CloseHandle(self.0) };
+    }
+}
+fn scopeguard(h: windows::Win32::Foundation::HANDLE) -> CloseOnDrop {
+    CloseOnDrop(h)
+}
+
 fn run(source: Source, stream: u8, t0: Instant, out: &Sender<Pkt>, stop: &AtomicBool, ready: &std::sync::mpsc::SyncSender<Result<Track, String>>, tap: Option<(usize, Sender<Chunk>)>, gain: &AtomicU32) -> Result<(), String> {
     let e = |w: &'static str| move |err: windows::core::Error| format!("{w}: {err}");
-    let client: IAudioClient = unsafe {
-        let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(e("device list"))?;
-        let flow = match source {
-            Source::System => eRender,
-            Source::Mic => eCapture,
-        };
-        let device = devices.GetDefaultAudioEndpoint(flow, eConsole).map_err(e("no default device"))?;
-        device.Activate(CLSCTX_ALL, None).map_err(e("activate"))?
+    let client: IAudioClient = match source {
+        Source::System { exclude: Some(pid) } => process_loopback(pid, false).map_err(e("process loopback"))?,
+        Source::App { pid, .. } => process_loopback(pid, true).map_err(e("process loopback"))?,
+        Source::System { exclude: None } | Source::Mic => unsafe {
+            let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(e("device list"))?;
+            let flow = if let Source::Mic = source { eCapture } else { eRender };
+            let device = devices.GetDefaultAudioEndpoint(flow, eConsole).map_err(e("no default device"))?;
+            device.Activate(CLSCTX_ALL, None).map_err(e("activate"))?
+        },
     };
     let fmt = WAVEFORMATEX {
         wFormatTag: 3, // WAVE_FORMAT_IEEE_FLOAT
@@ -123,17 +210,29 @@ fn run(source: Source, stream: u8, t0: Instant, out: &Sender<Pkt>, stop: &Atomic
         wBitsPerSample: 32,
         cbSize: 0,
     };
+    let process = matches!(source, Source::App { .. } | Source::System { exclude: Some(_) });
     let mut flags = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
-    if let Source::System = source {
+    if !matches!(source, Source::Mic) {
         flags |= AUDCLNT_STREAMFLAGS_LOOPBACK;
     }
+    if process {
+        // Process loopback only runs event-driven; we still poll, the event just has to exist.
+        flags |= AUDCLNT_STREAMFLAGS_EVENTCALLBACK;
+    }
+    let event = if process { Some(unsafe { windows::Win32::System::Threading::CreateEventW(None, false, false, None) }.map_err(e("event"))?) } else { None };
     let capture: IAudioCaptureClient = unsafe {
         // 1 s of device buffer: we poll every 10 ms, so this only matters if the thread stalls.
         client.Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 10_000_000, 0, &fmt, None).map_err(e("init"))?;
+        if let Some(ev) = event {
+            client.SetEventHandle(ev).map_err(e("event handle"))?;
+        }
         client.GetService().map_err(e("capture service"))?
     };
+    // Closed when the thread ends.
+    let _event = event.map(|h| scopeguard(h));
     let mut enc = Aac::new(stream, match source {
-        Source::System => "Game and system",
+        Source::System { .. } => "Game and system",
+        Source::App { name, .. } => name,
         Source::Mic => "Microphone",
     })?;
     enc.tap = tap;
@@ -379,12 +478,24 @@ impl Drop for Aac {
 
 #[cfg(test)]
 mod gain_tests {
-    use super::apply_gain;
+    use super::*;
 
     #[test]
     fn scales_and_clamps() {
         assert!(apply_gain(&[0.5], 100).is_none());
         assert_eq!(apply_gain(&[0.5, -0.25], 0).unwrap(), vec![0.0, 0.0]);
         assert_eq!(apply_gain(&[0.25, 0.8], 200).unwrap(), vec![0.5, 1.0]);
+    }
+
+    #[test]
+    fn process_loopback_activates() {
+        // Activates (records nothing) per-app capture of this test process, and finds it by exe name.
+        unsafe { let _ = CoInitializeEx(None, COINIT_MULTITHREADED); }
+        let me = std::process::id();
+        process_loopback(me, true).expect("include");
+        process_loopback(me, false).expect("exclude");
+        let exe = std::env::current_exe().unwrap();
+        assert_eq!(find_app(&[exe.file_name().unwrap().to_str().unwrap()]), Some(me));
+        assert_eq!(find_app(&["no-such-app.exe"]), None);
     }
 }

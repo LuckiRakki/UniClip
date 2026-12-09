@@ -69,6 +69,7 @@ struct AppState {
     /// Live audio volumes, shared with every engine this app starts.
     system_gain: Gain,
     mic_gain: Gain,
+    discord_gain: Gain,
 }
 
 fn state(app: &AppHandle) -> tauri::State<'_, AppState> {
@@ -182,8 +183,10 @@ fn switch_to(app: &AppHandle, source: Source) {
             seg_dir: std::env::temp_dir().join("uniclip-segments"),
             system_audio: settings.system_audio,
             mic: settings.mic,
+            discord: settings.discord_audio,
             system_gain: state(app).system_gain.clone(),
             mic_gain: state(app).mic_gain.clone(),
+            discord_gain: state(app).discord_gain.clone(),
         };
         match Engine::start(cfg, on_engine_event(app.clone())) {
             Ok(engine) => {
@@ -585,10 +588,11 @@ fn run_action(app: &AppHandle, action: &str) {
 /// Copies the volume settings (and the mic mute) into the gains the audio threads read.
 fn apply_gains(app: &AppHandle) {
     let st = state(app);
-    let (sys, mic) = {
+    let (sys, mic, discord) = {
         let s = st.settings.lock().unwrap();
-        (s.system_volume, s.mic_volume)
+        (s.system_volume, s.mic_volume, s.discord_volume)
     };
+    st.discord_gain.store(discord, Ordering::Relaxed);
     let muted = st.status.lock().unwrap().mic_muted;
     st.system_gain.store(sys, Ordering::Relaxed);
     st.mic_gain.store(if muted { 0 } else { mic }, Ordering::Relaxed);
@@ -717,6 +721,7 @@ fn main() {
                 save_item: save.clone(),
                 system_gain: Default::default(),
                 mic_gain: Default::default(),
+                discord_gain: Default::default(),
             });
             apply_gains(&handle);
             let h = handle.clone();

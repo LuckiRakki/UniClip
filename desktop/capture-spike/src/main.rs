@@ -94,12 +94,16 @@ fn run(args: Args) -> Result<(), String> {
         mic: true,
         system_gain: std::sync::Arc::new(100.into()),
         mic_gain: std::sync::Arc::new(100.into()),
+        discord: true,
+        discord_gain: std::sync::Arc::new(100.into()),
     };
     let engine = Arc::new(Engine::start(
         cfg,
         Arc::new(|e| match e {
             Event::Saved(p) => println!("clip saved: {}", p.display()),
             Event::SaveFailed(e) => eprintln!("clip save failed: {e}"),
+            Event::Screenshot(p) => println!("screenshot saved: {}", p.display()),
+            Event::ScreenshotFailed(e) => eprintln!("screenshot failed: {e}"),
             Event::DriveBehind => eprintln!("warning: the drive can't keep up with the replay buffer; 2 s gap in the buffer"),
             Event::Failed(e) => {
                 eprintln!("error: {e}");
