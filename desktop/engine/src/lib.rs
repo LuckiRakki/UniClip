@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 use buffer::{Buffer, Msg, Segment, StreamInfo};
 pub use buffer::Mode;
 pub use capture::list_windows;
-pub use thumb::thumbnail;
+pub use thumb::{preview_strip, thumbnail};
 pub use audio::Gain;
 use windows::Win32::Graphics::Direct3D11::*;
 

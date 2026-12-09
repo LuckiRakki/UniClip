@@ -71,6 +71,104 @@ pub fn thumbnail(video: &Path, out: &Path) -> Result<f64, String> {
     }
 }
 
+pub const STRIP_W: i32 = 160;
+pub const STRIP_H: i32 = 90;
+
+/// Writes a hover-preview strip of `video` to `out`: `frames` small frames side by side, taken
+/// evenly across the clip (each by seeking, so long clips are cheap). Returns the clip's tint:
+/// the average color, weighted toward saturated pixels so grey UI doesn't wash it out.
+pub fn preview_strip(video: &Path, out: &Path, frames: usize) -> Result<[u8; 3], String> {
+    let cpath = CString::new(video.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+    let mut t = Thumb { ic: null_mut(), dec: null_mut(), enc: null_mut(), sws: null_mut(), frame: ff_frame(), rgb: ff_frame(), pkt: unsafe { ff::av_packet_alloc() } };
+    let n = frames.max(1) as i32;
+    unsafe {
+        chk(ff::avformat_open_input(&mut t.ic, cpath.as_ptr(), null(), null_mut()), "open")?;
+        chk(ff::avformat_find_stream_info(t.ic, null_mut()), "stream info")?;
+        let duration = (*t.ic).duration.max(0) as f64 / ff::AV_TIME_BASE as f64;
+        let mut codec: *const ff::AVCodec = null();
+        let si = chk(ff::av_find_best_stream(t.ic, ff::AVMediaType::AVMEDIA_TYPE_VIDEO, -1, -1, &mut codec, 0), "no video stream")?;
+        let st = *(*t.ic).streams.add(si as usize);
+        let tb = (*st).time_base;
+        t.dec = ff::avcodec_alloc_context3(codec);
+        chk(ff::avcodec_parameters_to_context(t.dec, (*st).codecpar), "decoder params")?;
+        chk(ff::avcodec_open2(t.dec, codec, null_mut()), "open decoder")?;
+        let start = if (*st).start_time == ff::AV_NOPTS_VALUE { 0 } else { (*st).start_time };
+
+        (*t.rgb).format = ff::AVPixelFormat::AV_PIX_FMT_RGB24 as i32;
+        (*t.rgb).width = STRIP_W * n;
+        (*t.rgb).height = STRIP_H;
+        chk(ff::av_frame_get_buffer(t.rgb, 0), "frame buffer")?;
+        let stride = (*t.rgb).linesize[0] as usize;
+        std::ptr::write_bytes((*t.rgb).data[0], 0, stride * STRIP_H as usize);
+
+        for i in 0..n {
+            let want = duration * (i as f64 + 0.5) / n as f64;
+            let ts = start + (want * tb.den as f64 / tb.num as f64) as i64;
+            ff::av_seek_frame(t.ic, si, ts, ff::AVSEEK_FLAG_BACKWARD as i32);
+            ff::avcodec_flush_buffers(t.dec);
+            let mut got = false;
+            'read: loop {
+                let eof = ff::av_read_frame(t.ic, t.pkt) < 0;
+                if eof {
+                    ff::avcodec_send_packet(t.dec, null());
+                } else {
+                    if (*t.pkt).stream_index == si {
+                        ff::avcodec_send_packet(t.dec, t.pkt);
+                    }
+                    ff::av_packet_unref(t.pkt);
+                }
+                while ff::avcodec_receive_frame(t.dec, t.frame) == 0 {
+                    got = true;
+                    let pts = (*t.frame).best_effort_timestamp;
+                    if pts == ff::AV_NOPTS_VALUE || (pts - start) as f64 * tb.num as f64 / tb.den as f64 >= want - 0.05 {
+                        break 'read;
+                    }
+                }
+                if eof {
+                    break;
+                }
+            }
+            if !got {
+                continue;
+            }
+            let f = &*t.frame;
+            t.sws = ff::sws_getCachedContext(t.sws, f.width, f.height, std::mem::transmute::<i32, ff::AVPixelFormat>(f.format), STRIP_W, STRIP_H, ff::AVPixelFormat::AV_PIX_FMT_RGB24, ff::SwsFlags::SWS_BILINEAR as i32, null_mut(), null_mut(), null());
+            if t.sws.is_null() {
+                return Err("scaler setup failed".into());
+            }
+            let dst = [(*t.rgb).data[0].add(i as usize * STRIP_W as usize * 3), null_mut(), null_mut(), null_mut()];
+            let dst_stride = [stride as i32, 0, 0, 0];
+            ff::sws_scale(t.sws, f.data.as_ptr() as _, f.linesize.as_ptr(), 0, f.height, dst.as_ptr(), dst_stride.as_ptr());
+        }
+        let px = std::slice::from_raw_parts((*t.rgb).data[0], stride * STRIP_H as usize);
+        let tint = tint_of(px, stride, (STRIP_W * n) as usize, STRIP_H as usize);
+        write_png(&mut t, STRIP_W * n, STRIP_H, out)?;
+        Ok(tint)
+    }
+}
+
+/// Average RGB24 color weighted by saturation (max - min), plus a little so grey images still
+/// get their own grey.
+fn tint_of(px: &[u8], stride: usize, w: usize, h: usize) -> [u8; 3] {
+    let mut sum = [0f64; 3];
+    let mut total = 0f64;
+    for y in (0..h).step_by(2) {
+        for x in (0..w).step_by(2) {
+            let p = &px[y * stride + x * 3..][..3];
+            let (mx, mn) = (p.iter().max().unwrap(), p.iter().min().unwrap());
+            let wgt = (mx - mn) as f64 + 4.0;
+            for c in 0..3 {
+                sum[c] += p[c] as f64 * wgt;
+            }
+            total += wgt;
+        }
+    }
+    if total == 0.0 {
+        return [0, 0, 0];
+    }
+    sum.map(|v| (v / total).round() as u8)
+}
+
 /// Encodes `t.rgb` (RGB24, `w`x`h`) as a PNG at `out`.
 unsafe fn write_png(t: &mut Thumb, w: i32, h: i32, out: &Path) -> Result<(), String> {
     unsafe {
@@ -184,6 +282,20 @@ mod tests {
         assert!((secs - 3.0).abs() < 0.1, "duration {secs}");
         let bytes = std::fs::read(&png).unwrap();
         assert_eq!(&bytes[1..4], b"PNG");
+
+        let strip = dir.join("strip.png");
+        let tint = super::preview_strip(&video, &strip, 6).unwrap();
+        let bytes = std::fs::read(&strip).unwrap();
+        assert_eq!(u32::from_be_bytes(bytes[16..20].try_into().unwrap()), 6 * super::STRIP_W as u32);
+        assert!(tint.iter().any(|&c| c > 40), "testsrc is colorful, got {tint:?}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn tint_prefers_saturated_pixels() {
+        // Every other pixel is sampled: one grey, one red. The red wins.
+        let px = [128, 128, 128, 0, 0, 0, 255, 0, 0, 0, 0, 0];
+        let t = super::tint_of(&px, 12, 4, 1);
+        assert!(t[0] > 200 && t[1] < 50, "{t:?}");
     }
 }
