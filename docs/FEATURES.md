@@ -231,7 +231,7 @@ Goal: someone switching from Medal gets their clips into UniClip in one step.
 - **Skip duplicates.** Matching file size plus a quick hash, so running it twice imports nothing new.
 - **Runs in the background worker** with a progress bar, so a big library doesn't spike the app's RAM.
 - **First-run wizard:** if a Medal folder is found, offer "Import your Medal clips" as an optional step.
-- **Titles and favorites (P2, maybe):** Medal keeps its library list in `%APPDATA%\Medal\` (`medal-<id>.db` files). That format isn't documented, so reading it would be best-effort and read-only. If it can't be read cleanly, skip it.
+- **Titles and favorites (P2, done):** read best-effort from a copy of Medal's `%APPDATA%\Medal\medal-<id>.db` (SQLite, with an undocumented per-clip blob; only the title and favorite flag are decoded). Titles the user gave a clip become the copied file's name (Medal's automatic "Game date time" titles are skipped, and in-place imports aren't renamed); favorites become UniClip favorites. The same database gives Medal's configured clips folder, so a library outside Videos\Medal is found without the picker.
 - **Out of scope:** clips that exist only on Medal's cloud. Medal has no bulk export (only one-at-a-time downloads), and UniClip won't use Medal's private API. The importer says this and points people to download those clips from Medal first.
 - Branding note: say "Import from Medal" as a plain description; no Medal logo.
 

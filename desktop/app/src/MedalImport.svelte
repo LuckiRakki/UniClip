@@ -37,7 +37,7 @@
   }
 
   function start() {
-    progress = { done: 0, total: found.count, imported: 0, duplicates: 0, failed: 0, current: '' };
+    progress = { done: 0, total: found.count, imported: 0, duplicates: 0, failed: 0, current: '', titles: 0, favorites: 0 };
     invoke('medal_import', { dir: found.dir, mode });
   }
 
@@ -96,7 +96,7 @@
     </div>
     <span class="hint">{finished ? 'Find them under the From Medal filter in your Library.' : progress.current ? `Now: ${progress.current}` : ''}</span>
     <div class="note">
-      <span>Imported {progress.imported} · already in library {progress.duplicates}{progress.failed ? ` · failed ${progress.failed}` : ''}</span><b>{verbs[mode]}</b>
+      <span>Imported {progress.imported} · already in library {progress.duplicates}{progress.failed ? ` · failed ${progress.failed}` : ''}{progress.titles ? ` · ${progress.titles} Medal titles kept` : ''}{progress.favorites ? ` · ${progress.favorites} favorites` : ''}</span><b>{verbs[mode]}</b>
     </div>
     {#if finished}
       <div class="actions"><span class="grow"></span><button onclick={onclose}>Done</button></div>
