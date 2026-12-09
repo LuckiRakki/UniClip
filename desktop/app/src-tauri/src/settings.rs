@@ -22,6 +22,9 @@ pub struct Settings {
     pub system_audio: bool,
     /// Default microphone on its own track. Off by default: nobody expects their voice in a clip.
     pub mic: bool,
+    /// Volumes in percent, 0 to 200. They change live, without restarting the buffer.
+    pub system_volume: u32,
+    pub mic_volume: u32,
     pub hotkeys: Hotkeys,
     /// Play a short chime when a clip is saved.
     pub save_sound: bool,
@@ -35,17 +38,18 @@ pub struct Hotkeys {
     pub open_app: String,
     pub pause: String,
     pub desktop_clipping: String,
+    pub mute_mic: String,
 }
 
 impl Default for Hotkeys {
     fn default() -> Self {
         // Defaults from the UX spec; pause and desktop clipping start unbound.
-        Self { save_clip: "alt+F10".into(), open_app: "alt+KeyU".into(), pause: String::new(), desktop_clipping: String::new() }
+        Self { save_clip: "alt+F10".into(), open_app: "alt+KeyU".into(), pause: String::new(), desktop_clipping: String::new(), mute_mic: String::new() }
     }
 }
 
 impl Hotkeys {
-    pub const ACTIONS: [&'static str; 4] = ["save_clip", "open_app", "pause", "desktop_clipping"];
+    pub const ACTIONS: [&'static str; 5] = ["save_clip", "open_app", "pause", "desktop_clipping", "mute_mic"];
 
     pub fn get(&self, action: &str) -> Option<&String> {
         match action {
@@ -53,6 +57,7 @@ impl Hotkeys {
             "open_app" => Some(&self.open_app),
             "pause" => Some(&self.pause),
             "desktop_clipping" => Some(&self.desktop_clipping),
+            "mute_mic" => Some(&self.mute_mic),
             _ => None,
         }
     }
@@ -63,6 +68,7 @@ impl Hotkeys {
             "open_app" => &mut self.open_app,
             "pause" => &mut self.pause,
             "desktop_clipping" => &mut self.desktop_clipping,
+            "mute_mic" => &mut self.mute_mic,
             _ => return Err(format!("unknown action {action}")),
         };
         *slot = combo;
@@ -82,6 +88,8 @@ impl Default for Settings {
             desktop_clipping: false,
             system_audio: true,
             mic: false,
+            system_volume: 100,
+            mic_volume: 100,
             hotkeys: Hotkeys::default(),
             save_sound: true,
         }
@@ -108,6 +116,8 @@ impl Settings {
         self.clip_secs = self.clip_secs.clamp(10, 600);
         self.fps = self.fps.clamp(15, 120);
         self.mbps = self.mbps.clamp(2, 150);
+        self.system_volume = self.system_volume.min(200);
+        self.mic_volume = self.mic_volume.min(200);
         if self.clips_dir.as_os_str().is_empty() {
             return Err("clips folder is empty".into());
         }

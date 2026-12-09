@@ -19,6 +19,7 @@ use buffer::{Buffer, Msg, Segment, StreamInfo};
 pub use buffer::Mode;
 pub use capture::list_windows;
 pub use thumb::thumbnail;
+pub use audio::Gain;
 use windows::Win32::Graphics::Direct3D11::*;
 
 /// Disk-mode write queue: 5 segments = 10 s of video (roadmap 1a).
@@ -49,6 +50,9 @@ pub struct Config {
     pub system_audio: bool,
     /// Record the default microphone as its own track.
     pub mic: bool,
+    /// Live volumes in percent; the app keeps these and can change them while capture runs.
+    pub system_gain: audio::Gain,
+    pub mic_gain: audio::Gain,
 }
 
 #[derive(Debug)]
@@ -160,12 +164,12 @@ fn run(cfg: Config, save: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::s
     let mut tracks = vec![enc.track()];
     let mut audio = Vec::new();
     let mut audio_note = String::new();
-    for (on, src) in [(cfg.system_audio, audio::Source::System), (cfg.mic, audio::Source::Mic)] {
+    for (on, src, gain) in [(cfg.system_audio, audio::Source::System, &cfg.system_gain), (cfg.mic, audio::Source::Mic, &cfg.mic_gain)] {
         if !on {
             continue;
         }
         let tap = Some((audio.len(), mtx.clone()));
-        match audio::Audio::start(src, tracks.len() as u8, t0, atx.clone(), tap) {
+        match audio::Audio::start(src, tracks.len() as u8, t0, atx.clone(), tap, gain.clone()) {
             Ok(a) => {
                 tracks.push(a.track.clone());
                 audio.push(a);

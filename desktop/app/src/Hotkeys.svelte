@@ -8,6 +8,7 @@
     open_app: ['Open UniClip', 'Opens this window from anywhere.'],
     pause: ['Pause or resume buffer', 'Stops capture until you press it again.'],
     desktop_clipping: ['Desktop clipping on or off', 'Records the desktop when no game is running.'],
+    mute_mic: ['Mute mic in clips', 'Silences your mic track. Does not affect voice chat.'],
   };
   const modifiers = new Set(['Control', 'Shift', 'Alt', 'Meta', 'AltGraph']);
 
@@ -84,7 +85,7 @@
       </div>
     {/each}
   </div>
-  <span class="hint">Screenshot, recording, marker and mic mute hotkeys arrive with those features.</span>
+  <span class="hint">Screenshot, recording and marker hotkeys arrive with those features.</span>
 </section>
 
 <style>

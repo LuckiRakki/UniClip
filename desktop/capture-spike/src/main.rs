@@ -92,6 +92,8 @@ fn run(args: Args) -> Result<(), String> {
         seg_dir: std::env::temp_dir().join("uniclip-spike-segments"),
         system_audio: true,
         mic: true,
+        system_gain: std::sync::Arc::new(100.into()),
+        mic_gain: std::sync::Arc::new(100.into()),
     };
     let engine = Arc::new(Engine::start(
         cfg,

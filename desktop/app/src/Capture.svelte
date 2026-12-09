@@ -13,6 +13,10 @@
     { id: 'high', label: 'High', sub: '60 fps · 40 Mbps', fps: 60, mbps: 40 },
   ];
   const lengths = [15, 30, 60, 120, 300];
+  const audioSources = [
+    { on: 'system_audio', vol: 'system_volume', label: 'Game and system sound', hint: 'Default output, including Discord' },
+    { on: 'mic', vol: 'mic_volume', label: 'Microphone', hint: 'Default input' },
+  ];
 
   $effect(() => {
     loadSettings();
@@ -106,14 +110,24 @@
             <span class="hint">Track 1 mixes everything so any player hears it; each source also gets its own track.</span>
           </div>
           <div>
-            <div class="row">
-              <div class="what"><span>Game and system sound</span><small>Default output, including Discord</small></div>
-              <button class="switch" role="switch" aria-label="Game and system sound" aria-checked={s.system_audio} onclick={() => saveSettings({ system_audio: !s.system_audio })}></button>
-            </div>
-            <div class="row">
-              <div class="what"><span>Microphone</span><small>Default input</small></div>
-              <button class="switch" role="switch" aria-label="Microphone" aria-checked={s.mic} onclick={() => saveSettings({ mic: !s.mic })}></button>
-            </div>
+            {#each audioSources as a (a.on)}
+              <div class="source">
+                <div class="row">
+                  <div class="what"><span>{a.label}</span><small>{a.hint}</small></div>
+                  <button class="switch" role="switch" aria-label={a.label} aria-checked={s[a.on]} onclick={() => saveSettings({ [a.on]: !s[a.on] })}></button>
+                </div>
+                {#if s[a.on]}
+                  <label class="volume">
+                    <span class="field-label">Volume</span>
+                    <input type="range" min="0" max="200" step="5" value={s[a.vol]} aria-label="{a.label} volume"
+                      oninput={(e) => (settings.value[a.vol] = +e.currentTarget.value)}
+                      onchange={(e) => saveSettings({ [a.vol]: +e.currentTarget.value })} />
+                    <b>{s[a.vol]}%</b>
+                  </label>
+                {/if}
+              </div>
+            {/each}
+            {#if status?.mic_muted && s.mic}<p class="field-label">Mic is muted by the hotkey.</p>{/if}
           </div>
         </section>
       </div>
@@ -182,6 +196,28 @@
   }
   .dot.on {
     background: var(--peach);
+  }
+  .source + .source {
+    border-top: 1px solid #151b2f;
+  }
+  .volume {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 0 12px;
+  }
+  .volume input {
+    flex: 1;
+    accent-color: var(--accent);
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .volume b {
+    width: 44px;
+    text-align: right;
+    font-size: 13px;
+    font-weight: 600;
   }
   .path {
     overflow: hidden;

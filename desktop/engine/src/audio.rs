@@ -6,7 +6,7 @@
 use std::ffi::CString;
 use std::ptr::null_mut;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::collections::VecDeque;
 use std::sync::mpsc::{Receiver, Sender, sync_channel};
 use std::thread::JoinHandle;
@@ -29,6 +29,18 @@ const GAP: i64 = RATE as i64 / 20;
 /// Raw samples for the mixer: (input index, position in samples since t0, interleaved stereo).
 pub type Chunk = (usize, i64, Vec<f32>);
 
+/// Volume in percent (100 = as captured, 0 = muted), read for every packet so it changes live.
+pub type Gain = Arc<AtomicU32>;
+
+/// Scales samples by `percent`, clamped to [-1, 1]. Returns None at 100% so nothing is copied.
+fn apply_gain(s: &[f32], percent: u32) -> Option<Vec<f32>> {
+    if percent == 100 {
+        return None;
+    }
+    let g = percent as f32 / 100.0;
+    Some(s.iter().map(|v| (v * g).clamp(-1.0, 1.0)).collect())
+}
+
 #[derive(Clone, Copy, Debug)]
 pub enum Source {
     /// Everything the default speakers play (game, voice chat, music).
@@ -44,8 +56,8 @@ pub struct Audio {
 
 impl Audio {
     /// Starts capturing `source` as track `stream`; packets carry pts in samples since `t0`.
-    /// `tap` also sends the raw samples to a [`Mixer`] as input `.0`.
-    pub fn start(source: Source, stream: u8, t0: Instant, out: Sender<Pkt>, tap: Option<(usize, Sender<Chunk>)>) -> Result<Audio, String> {
+    /// `tap` also sends the samples to a [`Mixer`] as input `.0`; `gain` scales both.
+    pub fn start(source: Source, stream: u8, t0: Instant, out: Sender<Pkt>, tap: Option<(usize, Sender<Chunk>)>, gain: Gain) -> Result<Audio, String> {
         let stop = Arc::new(AtomicBool::new(false));
         let st = stop.clone();
         let (ready_tx, ready_rx) = sync_channel::<Result<Track, String>>(1);
@@ -55,7 +67,7 @@ impl Audio {
                 unsafe {
                     let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
                 }
-                let r = run(source, stream, t0, &out, &st, &ready_tx, tap);
+                let r = run(source, stream, t0, &out, &st, &ready_tx, tap, &gain);
                 if let Err(e) = r {
                     let _ = ready_tx.try_send(Err(e));
                 }
@@ -91,7 +103,7 @@ fn qpc_secs() -> f64 {
     c as f64 / f as f64
 }
 
-fn run(source: Source, stream: u8, t0: Instant, out: &Sender<Pkt>, stop: &AtomicBool, ready: &std::sync::mpsc::SyncSender<Result<Track, String>>, tap: Option<(usize, Sender<Chunk>)>) -> Result<(), String> {
+fn run(source: Source, stream: u8, t0: Instant, out: &Sender<Pkt>, stop: &AtomicBool, ready: &std::sync::mpsc::SyncSender<Result<Track, String>>, tap: Option<(usize, Sender<Chunk>)>, gain: &AtomicU32) -> Result<(), String> {
     let e = |w: &'static str| move |err: windows::core::Error| format!("{w}: {err}");
     let client: IAudioClient = unsafe {
         let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(e("device list"))?;
@@ -157,7 +169,10 @@ fn run(source: Source, stream: u8, t0: Instant, out: &Sender<Pkt>, stop: &Atomic
                 enc.silence(frames as usize, &mut send)?;
             } else {
                 let s = unsafe { std::slice::from_raw_parts(data as *const f32, frames as usize * CHANNELS) };
-                enc.push(s, &mut send)?;
+                match apply_gain(s, gain.load(Ordering::Relaxed)) {
+                    Some(scaled) => enc.push(&scaled, &mut send)?,
+                    None => enc.push(s, &mut send)?,
+                }
             }
             unsafe { capture.ReleaseBuffer(frames) }.map_err(e("release buffer"))?;
         }
@@ -359,5 +374,17 @@ impl Drop for Aac {
             ff::av_packet_free(&mut self.pkt);
             ff::avcodec_free_context(&mut self.ctx);
         }
+    }
+}
+
+#[cfg(test)]
+mod gain_tests {
+    use super::apply_gain;
+
+    #[test]
+    fn scales_and_clamps() {
+        assert!(apply_gain(&[0.5], 100).is_none());
+        assert_eq!(apply_gain(&[0.5, -0.25], 0).unwrap(), vec![0.0, 0.0]);
+        assert_eq!(apply_gain(&[0.25, 0.8], 200).unwrap(), vec![0.5, 1.0]);
     }
 }
