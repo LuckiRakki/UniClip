@@ -3,8 +3,10 @@
   import { listen } from '@tauri-apps/api/event';
   import Library from './Library.svelte';
   import Settings from './Settings.svelte';
-  import Hotkeys from './Hotkeys.svelte';
+  import Capture from './Capture.svelte';
+  import { gameIcon, gameAbbr } from './games.js';
   import { formatSize } from './format.js';
+  import { settings, loadSettings } from './settings.svelte.js';
 
   let status = $state(null);
   let page = $state('library');
@@ -24,6 +26,7 @@
     invoke('get_status').then((s) => (status = s));
     loadClips();
     loadKeys();
+    loadSettings();
     let lastClip = null;
     const offStatus = listen('status', (e) => {
       status = e.payload;
@@ -42,56 +45,85 @@
     };
   });
 
+  let kept = $derived.by(() => {
+    const secs = settings.value?.clip_secs ?? 0;
+    return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  });
   let used = $derived(clips.reduce((n, c) => n + c.size, 0));
+  // Top games by clip count, like the mockup's pinned games (pinning itself comes later).
+  let topGames = $derived.by(() => {
+    const counts = new Map();
+    for (const c of clips) counts.set(c.game, (counts.get(c.game) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  });
+
+  const icons = {
+    library: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    capture: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 6.5l2.6 1.5M17.2 16l2.6 1.5M4.2 17.5l2.6-1.5M17.2 8l2.6-1.5"/>',
+  };
 </script>
+
+{#snippet navlink(id, label, count)}
+  <button class="navlink" class:active={page === id} aria-current={page === id ? 'page' : undefined} onclick={() => (page = id)}>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">{@html icons[id]}</svg>
+    <span class="grow">{label}</span>
+    {#if count !== undefined}<span class="count">{count}</span>{/if}
+  </button>
+{/snippet}
 
 <div class="app">
   <aside>
     <div class="brand">
-      <img src="/icon.svg" alt="" width="28" height="28" />
+      <img src="/icon.svg" alt="" width="34" height="34" />
       <span>UniClip</span>
     </div>
 
     {#if status}
-      <button class="status" class:on={status.running} onclick={() => (page = 'settings')} title={status.detail ?? ''}>
-        <span class="dot" aria-hidden="true"></span>
-        <span class="status-text">
-          {#if status.running}
-            <strong>Clipping</strong>
-            <span>{status.source}</span>
-          {:else if status.paused}
-            <strong>Paused</strong>
-            <span>Resume from the tray</span>
-          {:else}
-            <strong>Waiting</strong>
-            <span>Starts when a game opens</span>
-          {/if}
-        </span>
-      </button>
-      {#if status.running}
-        <button class="save" onclick={() => invoke('save_clip')}>Save clip {#if saveKey}<kbd>{saveKey}</kbd>{/if}</button>
-      {/if}
+      <div class="status" class:on={status.running} title={status.detail ?? ''}>
+        <span class="line"><span class="dot" aria-hidden="true"></span>{status.running ? 'Clipping' : status.paused ? 'Paused' : 'Waiting for a game'}</span>
+        <span class="muted">{status.running ? `Last ${kept} kept · ${status.source}` : status.paused ? 'Resume from the tray' : 'Starts when a game opens'}</span>
+        {#if status.running}
+          <button class="save" onclick={() => invoke('save_clip')}>Save clip {#if saveKey}<kbd>{saveKey}</kbd>{/if}</button>
+        {/if}
+      </div>
     {/if}
 
-    <nav>
-      <button class:active={page === 'library'} aria-current={page === 'library' ? 'page' : undefined} onclick={() => (page = 'library')}>Library</button>
-      <button class:active={page === 'hotkeys'} aria-current={page === 'hotkeys' ? 'page' : undefined} onclick={() => (page = 'hotkeys')}>Hotkeys</button>
-      <button class:active={page === 'settings'} aria-current={page === 'settings' ? 'page' : undefined} onclick={() => (page = 'settings')}>Settings</button>
+    <nav aria-label="Main">
+      {@render navlink('library', 'Library', clips.length)}
+    </nav>
+
+    {#if topGames.length}
+      <div class="group">
+        <span class="heading">Games</span>
+        {#each topGames as [name, n] (name)}
+          <div class="gamelink">
+            <span class="gicon" style="background: {gameIcon(name)}" aria-hidden="true">{gameAbbr(name)}</span>
+            <span class="grow ellipsis">{name}</span><span class="count">{n}</span>
+          </div>
+        {/each}
+      </div>
+    {/if}
+
+    <nav class="group" aria-label="Setup">
+      <span class="heading">Setup</span>
+      {@render navlink('capture', 'Capture & hotkeys')}
+      {@render navlink('settings', 'Settings')}
     </nav>
 
     <footer>
-      <span>{clips.length} {clips.length === 1 ? 'clip' : 'clips'} · {formatSize(used)}</span>
-      <button class="link" onclick={() => invoke('open_clips_folder')}>Open folder</button>
+      <div class="between"><span class="muted">This PC</span><span>{formatSize(used)}</span></div>
+      <button class="link" onclick={() => invoke('open_clips_folder')}>Open clips folder</button>
     </footer>
   </aside>
 
   <main>
     {#if page === 'library'}
-      <Library {clips} {status} />
-    {:else if page === 'hotkeys'}
-      <Hotkeys onchanged={loadKeys} />
+      <Library {clips} {status} {saveKey} />
+    {:else if page === 'capture'}
+      <Capture {status} onchanged={() => (loadKeys(), loadClips())} />
     {:else}
-      <Settings onsaved={loadClips} />
+      <Settings />
     {/if}
   </main>
 </div>
@@ -99,102 +131,178 @@
 <style>
   .app {
     display: grid;
-    grid-template-columns: 220px 1fr;
+    grid-template-columns: 232px 1fr;
     height: 100vh;
   }
   aside {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 20px 14px;
-    background: var(--sidebar);
+    gap: 20px;
+    padding: 18px 12px;
+    overflow-y: auto;
     border-right: 1px solid var(--line);
+    background:
+      radial-gradient(1px 1px at 30px 120px, rgba(255, 255, 255, 0.5), transparent),
+      radial-gradient(1px 1px at 180px 300px, rgba(255, 255, 255, 0.35), transparent),
+      radial-gradient(1.5px 1.5px at 90px 520px, rgba(214, 217, 255, 0.5), transparent),
+      radial-gradient(1px 1px at 200px 700px, rgba(255, 255, 255, 0.3), transparent),
+      radial-gradient(ellipse 120% 40% at 0% 100%, rgba(127, 141, 224, 0.12), transparent 70%),
+      var(--sidebar);
   }
   .brand {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 0 6px 8px;
-    font: 600 18px var(--font-title);
+    padding: 4px 8px;
+    font: 600 19px var(--font-title);
+    letter-spacing: -0.01em;
+  }
+  .brand img {
+    margin: -4px;
   }
   .status {
     display: flex;
-    gap: 10px;
-    align-items: flex-start;
-    text-align: left;
-    padding: 12px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    color: var(--text);
-  }
-  .status-text {
-    display: flex;
     flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background:
+      linear-gradient(#101525, #101525) padding-box,
+      linear-gradient(135deg, rgba(196, 127, 160, 0.7), rgba(127, 141, 224, 0.5)) border-box;
     font-size: 13px;
-    color: var(--text-muted);
   }
-  .status-text strong {
-    color: var(--text);
+  .status:not(.on) {
+    background: var(--surface);
+    border-color: var(--line);
+  }
+  .line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     font-weight: 600;
-    font-size: 14px;
+  }
+  .muted {
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .dot {
     flex: none;
     width: 8px;
     height: 8px;
-    margin-top: 7px;
     border-radius: 50%;
     background: var(--text-dim);
   }
-  .status.on .dot {
-    background: var(--accent);
+  .on .dot {
+    background: var(--peach);
     animation: pulse 2s ease-in-out infinite;
   }
   @keyframes pulse {
     50% {
-      box-shadow: 0 0 0 5px rgb(226 180 166 / 0.15);
+      box-shadow: 0 0 0 5px rgba(255, 201, 163, 0.15);
     }
+  }
+  .save {
+    align-self: flex-start;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text-muted);
+    background: none;
+  }
+  .save:hover {
+    color: var(--text);
   }
   .save kbd {
     font: 12px var(--font-ui);
-    opacity: 0.7;
-    margin-left: 4px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--line);
+    border: 1px solid #2f3755;
+    color: var(--text);
   }
-  nav {
+  nav,
+  .group {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    margin-top: 8px;
   }
-  nav button {
+  .heading {
+    font-size: 12px;
+    color: var(--text-dim);
+    padding: 0 10px 6px;
+  }
+  .navlink,
+  .gamelink {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 38px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
     text-align: left;
-    background: none;
     color: var(--text-muted);
-    padding: 8px 10px;
+    background: transparent;
   }
-  nav button:hover {
-    color: var(--text);
-    background: var(--surface);
+  .gamelink {
+    height: 34px;
+    font-weight: 400;
+    color: var(--text-soft);
   }
-  nav button.active {
+  .navlink:hover {
+    background: #141a2d;
     color: var(--text);
-    background: var(--surface-2);
+  }
+  .navlink.active {
+    color: #fff;
+    background: linear-gradient(90deg, rgba(196, 127, 160, 0.22), rgba(127, 141, 224, 0.08));
+  }
+  .grow {
+    flex: 1;
+  }
+  .ellipsis {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .count {
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+  .gicon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    font: 700 9px var(--font-ui);
+    display: grid;
+    place-items: center;
+    color: #fff;
   }
   footer {
     margin-top: auto;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 4px;
-    padding: 0 6px;
-    font-size: 12px;
-    color: var(--text-dim);
+    gap: 10px;
+    padding: 12px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+  }
+  .between {
+    align-self: stretch;
+    display: flex;
+    justify-content: space-between;
   }
   main {
     overflow-y: auto;
-    background:
-      radial-gradient(ellipse 60% 220px at 50% -60px, rgb(196 127 160 / 0.12), transparent),
-      var(--bg);
+    background: var(--space);
   }
 </style>

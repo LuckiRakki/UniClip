@@ -59,20 +59,20 @@
 
 <svelte:window {onkeydown} />
 
-<div class="page">
-  <h1>Hotkeys</h1>
-  <p class="intro">Click a hotkey, then press any key or combo. They work in games and on the desktop.</p>
+<section class="panel" aria-labelledby="hk-title">
+  <div class="head">
+    <h2 id="hk-title">Hotkeys</h2>
+    <span class="hint">Click one, then press any key or combo</span>
+  </div>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-
-  <section>
+  <div>
     {#each rows as row (row.action)}
       <div class="row">
         <div class="what">
-          <span class="name">{names[row.action][0]}</span>
-          <span class="hint">{names[row.action][1]}</span>
-          {#if !row.ok}<span class="warn">Another app is using {row.label}. Pick a different combo.</span>{/if}
+          <span>{names[row.action][0]}</span>
+          <small>{names[row.action][1]}</small>
+          {#if !row.ok}<small class="warn">Another app is using {row.label}. Pick a different combo.</small>{/if}
         </div>
-        <div class="actions">
         {#if recording === row.action}
           <button class="small" onclick={() => finish(row.action, null)}>Cancel</button>
         {:else if row.combo}
@@ -81,72 +81,35 @@
         <button class="bind" class:recording={recording === row.action} class:unset={!row.combo} onclick={() => startRecording(row.action)} aria-label="Change hotkey for {names[row.action][0]}, now {row.label || 'not set'}">
           {#if recording === row.action}Press keys…{:else if row.combo}{row.label}{:else}Not set{/if}
         </button>
-        </div>
       </div>
     {/each}
-  </section>
-  <p class="hint more">Screenshot, recording, markers and mic mute hotkeys arrive with those features.</p>
-</div>
+  </div>
+  <span class="hint">Screenshot, recording, marker and mic mute hotkeys arrive with those features.</span>
+</section>
 
 <style>
-  .page {
-    padding: 28px 32px 40px;
-    max-width: 640px;
+  .head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
   }
-  h1 {
-    margin: 0;
-    font: 600 28px var(--font-title);
-  }
-  .intro {
-    margin: 8px 0 0;
-    color: var(--text-muted);
-  }
-  section {
-    margin-top: 16px;
-    padding: 8px 20px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 14px;
+  .head h2 {
+    flex: 1;
   }
   .row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 10px 0;
-  }
-  .row + .row {
-    border-top: 1px solid var(--line);
-  }
-  .what {
-    display: flex;
-    flex-direction: column;
-  }
-  .name {
-    font-weight: 600;
-  }
-  .hint {
-    font-size: 13px;
-    color: var(--text-dim);
-  }
-  .more {
-    margin-top: 12px;
+    min-height: 52px;
   }
   .warn {
-    font-size: 13px;
-    color: var(--accent);
+    color: var(--accent) !important;
   }
   .error {
+    margin: 0;
     color: var(--accent);
   }
-  .actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
   .small {
-    padding: 4px 10px;
+    padding: 4px 8px;
     font-size: 13px;
+    font-weight: 500;
     color: var(--text-muted);
     background: none;
   }
@@ -155,23 +118,28 @@
   }
   .bind {
     flex: none;
-    min-width: 120px;
-    color: var(--text);
-    background: var(--surface-2);
+    min-width: 128px;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 9px;
     border: 1px solid var(--line-2);
-    font-variant-numeric: tabular-nums;
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
   }
   .bind.unset {
     color: var(--text-dim);
+    font-weight: 500;
   }
   .bind.recording {
     border-color: var(--accent);
-    color: var(--accent);
-    animation: pulse 1.2s ease-in-out infinite;
+    color: #f0cfc4;
+    animation: listen 1s ease-in-out infinite;
   }
-  @keyframes pulse {
+  @keyframes listen {
     50% {
-      box-shadow: 0 0 0 4px rgb(226 180 166 / 0.18);
+      border-color: var(--line-2);
     }
   }
 </style>

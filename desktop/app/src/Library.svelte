@@ -1,66 +1,85 @@
 <script>
+  // Library (mockup: Library.dc.html). Carousel, stats, selection, sync badges and the other filter
+  // chips arrive with their features.
   import { invoke, convertFileSrc } from '@tauri-apps/api/core';
   import { formatSize, formatDuration, formatDate } from './format.js';
+  import { gameIcon, gameAbbr } from './games.js';
 
-  let { clips, status } = $props();
+  let { clips, status, saveKey } = $props();
 
   let query = $state('');
   let game = $state('');
-  let sort = $state('newest');
+  let desktopOnly = $state(false);
+  let sort = $state(0);
 
-  const sorts = {
-    newest: (a, b) => b.modified - a.modified,
-    oldest: (a, b) => a.modified - b.modified,
-    largest: (a, b) => b.size - a.size,
-    game: (a, b) => a.game.localeCompare(b.game) || b.modified - a.modified,
-  };
+  const sorts = [
+    ['Newest first', (a, b) => b.modified - a.modified],
+    ['Oldest first', (a, b) => a.modified - b.modified],
+    ['Largest first', (a, b) => b.size - a.size],
+    ['Game A to Z', (a, b) => a.game.localeCompare(b.game) || b.modified - a.modified],
+  ];
 
   let games = $derived.by(() => {
     const counts = new Map();
     for (const c of clips) counts.set(c.game, (counts.get(c.game) ?? 0) + 1);
     return [...counts].sort((a, b) => a[0].localeCompare(b[0]));
   });
+  let desktopCount = $derived(clips.filter((c) => c.game === 'Desktop').length);
+  let total = $derived(clips.reduce((n, c) => n + c.size, 0));
 
   let shown = $derived.by(() => {
     const q = query.trim().toLowerCase();
     return clips
-      .filter((c) => (!game || c.game === game) && (!q || c.title.toLowerCase().includes(q) || c.game.toLowerCase().includes(q)))
-      .sort(sorts[sort]);
+      .filter((c) => (!game || c.game === game) && (!desktopOnly || c.game === 'Desktop'))
+      .filter((c) => !q || c.title.toLowerCase().includes(q) || c.game.toLowerCase().includes(q))
+      .sort(sorts[sort][1]);
   });
 
   function onkey(e) {
     if (e.ctrlKey && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      document.getElementById('search')?.focus();
+      document.getElementById('lib-search')?.focus();
     }
   }
 </script>
 
 <svelte:window onkeydown={onkey} />
 
+<header class="bar">
+  <label class="search" for="lib-search">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+    <input id="lib-search" type="search" placeholder="Search clips and games" bind:value={query} />
+    <kbd>Ctrl K</kbd>
+  </label>
+  <span class="grow"></span>
+  <button class="ghost" onclick={() => invoke('open_clips_folder')}>Open folder</button>
+</header>
+
 <div class="page">
-  <header>
-    <h1>Library</h1>
-    <div class="tools">
-      <input id="search" type="search" placeholder="Search clips (Ctrl K)" bind:value={query} aria-label="Search clips" />
-      <select bind:value={game} aria-label="Game">
-        <option value="">All games ({clips.length})</option>
-        {#each games as [name, count] (name)}
-          <option value={name}>{name} ({count})</option>
-        {/each}
-      </select>
-      <select bind:value={sort} aria-label="Sort">
-        <option value="newest">Newest first</option>
-        <option value="oldest">Oldest first</option>
-        <option value="largest">Largest first</option>
-        <option value="game">Game A to Z</option>
-      </select>
+  <div class="page-head">
+    <div>
+      <h1>Library</h1>
+      <span class="sub">{clips.length} {clips.length === 1 ? 'clip' : 'clips'} · {formatSize(total)}</span>
     </div>
-  </header>
+    <select class="ghost" bind:value={game} aria-label="Game">
+      <option value="">All games</option>
+      {#each games as [name, count] (name)}
+        <option value={name}>{name} ({count})</option>
+      {/each}
+    </select>
+    <button class="ghost" onclick={() => (sort = (sort + 1) % sorts.length)} aria-label="Sort: {sorts[sort][0]}, click to change">{sorts[sort][0]}</button>
+  </div>
+
+  <div class="chips" role="group" aria-label="Filter">
+    <button class:on={!desktopOnly} aria-pressed={!desktopOnly} onclick={() => (desktopOnly = false)}>All {clips.length}</button>
+    {#if desktopCount}
+      <button class:on={desktopOnly} aria-pressed={desktopOnly} onclick={() => (desktopOnly = true)}>Desktop {desktopCount}</button>
+    {/if}
+  </div>
 
   {#if clips.length === 0}
     <div class="empty">
-      <p class="big">Press your Save clip hotkey in a game to save your first clip</p>
+      <p class="big">Press {saveKey || 'your Save clip hotkey'} in a game to save your first clip</p>
       <p>
         {#if status?.running}The replay buffer is running on {status.source}.
         {:else if status?.paused}The replay buffer is paused.
@@ -73,21 +92,21 @@
     <ul class="grid">
       {#each shown as clip (clip.path)}
         <li class="card">
-          <button class="open" onclick={() => invoke('open_clip', { path: clip.path })} title="Open {clip.title}">
-            <div class="thumb">
-              {#if clip.thumb}
-                <img src={convertFileSrc(clip.thumb)} alt="" loading="lazy" />
-              {/if}
-              {#if clip.duration}<span class="badge">{formatDuration(clip.duration)}</span>{/if}
-            </div>
-            <div class="meta">
-              <span class="title">{clip.title}</span>
-              <span class="sub">{clip.game} · {formatDate(clip.modified)} · {formatSize(clip.size)}</span>
-            </div>
-          </button>
-          <button class="folder" onclick={() => invoke('show_clip', { path: clip.path })} aria-label="Show {clip.title} in folder" title="Show in folder">
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M1.5 3.5h4l1.5 1.5h7.5v8h-13z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /></svg>
-          </button>
+          <div class="thumb">
+            {#if clip.thumb}<img src={convertFileSrc(clip.thumb)} alt="" loading="lazy" />{/if}
+            <button class="open" onclick={() => invoke('open_clip', { path: clip.path })} aria-label="Play {clip.title}"></button>
+            <button class="folder" onclick={() => invoke('show_clip', { path: clip.path })} aria-label="Show {clip.title} in folder" title="Show in folder">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h7l2 2h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" /></svg>
+            </button>
+            {#if clip.duration}<span class="dur">{formatDuration(clip.duration)}</span>{/if}
+          </div>
+          <div class="meta">
+            <span class="title" title={clip.title}>{clip.title}</span>
+            <span class="sub">
+              <span class="gicon" style="background: {gameIcon(clip.game)}" aria-hidden="true">{gameAbbr(clip.game)}</span>
+              <span class="ellipsis">{clip.game} · {formatDate(clip.modified)} · {formatSize(clip.size)}</span>
+            </span>
+          </div>
         </li>
       {/each}
     </ul>
@@ -95,60 +114,110 @@
 </div>
 
 <style>
-  .page {
-    padding: 28px 32px 40px;
-  }
-  header {
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: 64px;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 24px;
+    gap: 12px;
+    padding: 0 28px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    background: rgba(5, 7, 13, 0.85);
+    backdrop-filter: blur(8px);
   }
-  h1 {
-    margin: 0;
-    font: 600 28px var(--font-title);
+  .grow {
+    flex: 1;
   }
-  .tools {
+  .search {
+    flex: 1;
+    max-width: 520px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 10px;
+    background: var(--field);
+    border: 1px solid var(--field-line);
+    color: var(--text-dim);
+  }
+  .search:focus-within {
+    border-color: var(--accent);
+  }
+  .search input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font-size: 15px;
+  }
+  .search kbd {
+    font: 12px var(--font-ui);
+  }
+  .bar .ghost {
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 10px;
+    font-weight: 500;
+  }
+  .page-head .ghost {
+    font-weight: 500;
+  }
+  select.ghost {
+    height: 36px;
+  }
+  .chips {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
   }
-  input[type='search'] {
-    width: 220px;
+  .chips button {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 17px;
+    font-size: 14px;
+    font-weight: 500;
+    border: 1px solid var(--line-2);
+    background: transparent;
+    color: var(--text-soft);
+  }
+  .chips button.on {
+    border-color: var(--text);
+    background: var(--text);
+    color: #05070d;
   }
   .grid {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 24px 20px;
   }
   .card {
-    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    transition: transform 180ms ease;
   }
-  .open {
-    display: block;
-    width: 100%;
-    padding: 0;
-    text-align: left;
-    color: var(--text);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    overflow: hidden;
-    transition: transform 180ms ease, border-color 180ms ease;
-  }
-  .open:hover {
+  .card:hover {
     transform: translateY(-3px);
-    border-color: var(--line-2);
   }
   .thumb {
     position: relative;
     aspect-ratio: 16 / 9;
-    background: var(--surface-2);
+    border-radius: 10px;
+    overflow: hidden;
+    background: linear-gradient(150deg, #262d47, #0e1220);
+    transition: box-shadow 180ms ease;
+  }
+  .card:hover .thumb {
+    box-shadow: 0 0 0 1px rgba(255, 201, 163, 0.35), 0 14px 34px rgba(196, 127, 160, 0.28);
   }
   .thumb img {
     width: 100%;
@@ -156,49 +225,84 @@
     object-fit: cover;
     display: block;
   }
-  .badge {
+  .open {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .open:focus-visible {
+    outline-offset: -3px;
+  }
+  .dur {
     position: absolute;
     right: 8px;
     bottom: 8px;
-    padding: 1px 6px;
-    font-size: 12px;
+    height: 22px;
+    padding: 0 7px;
     border-radius: 6px;
-    background: rgb(5 7 13 / 0.8);
-  }
-  .meta {
-    display: flex;
-    flex-direction: column;
-    padding: 10px 12px 12px;
-    min-width: 0;
-  }
-  .title {
+    background: rgba(5, 7, 13, 0.85);
+    font-size: 12px;
     font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .sub {
-    font-size: 13px;
-    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    pointer-events: none;
   }
   .folder {
     position: absolute;
     top: 8px;
     right: 8px;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 7px;
     display: grid;
     place-items: center;
-    width: 30px;
-    height: 30px;
-    padding: 0;
     color: var(--text);
-    background: rgb(5 7 13 / 0.75);
-    border-radius: 8px;
+    background: rgba(5, 7, 13, 0.78);
     opacity: 0;
     transition: opacity 150ms ease;
   }
   .card:hover .folder,
   .folder:focus-visible {
     opacity: 1;
+  }
+  .meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .title {
+    font-size: 15px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .meta .sub {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    color: var(--text-muted);
+    min-width: 0;
+  }
+  .ellipsis {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .gicon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    font: 700 9px var(--font-ui);
+    display: grid;
+    place-items: center;
+    color: #fff;
   }
   .empty {
     padding: 80px 0;
