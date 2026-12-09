@@ -33,11 +33,14 @@ pub fn show(app: &AppHandle, at: PhysicalPosition<f64>) {
         y = y.clamp(p.y, p.y + s.height as i32 - ht);
     }
     let _ = w.set_position(PhysicalPosition::new(x, y));
+    // Close on losing focus, but only after it had focus: Windows can send a focus-lost
+    // while the window is still being shown, which would close it at once.
     let app2 = app.clone();
-    w.on_window_event(move |e| {
-        if let WindowEvent::Focused(false) = e {
-            close(&app2);
-        }
+    let had_focus = std::sync::atomic::AtomicBool::new(false);
+    w.on_window_event(move |e| match e {
+        WindowEvent::Focused(true) => had_focus.store(true, std::sync::atomic::Ordering::Relaxed),
+        WindowEvent::Focused(false) if had_focus.load(std::sync::atomic::Ordering::Relaxed) => close(&app2),
+        _ => {}
     });
     let _ = w.show();
     let _ = w.set_focus();
