@@ -19,6 +19,16 @@
   --rose: #c47fa0;
   --peach: #ffc9a3;
   --indigo: #7f8de0;
+  /* Panels over the page, hover rows, the off switch, and dark text on the primary gradient. */
+  --panel: #101525;
+  --glass: rgba(13, 17, 30, 0.96);
+  --scrim: rgba(5, 7, 13, 0.85);
+  --hover: #141a2d;
+  --line-soft: #151b2f;
+  --switch-off: #2f3755;
+  --on-primary: #05070d;
+  --danger: #f0a0a0;
+  --placeholder: linear-gradient(150deg, #262d47, #0e1220);
   /* Faint stars and the rose/indigo glow at the top of each screen (mockups). */
   --space:
     radial-gradient(ellipse 55% 220px at 85% 0%, rgba(196, 127, 160, 0.16), transparent 75%),
@@ -33,6 +43,66 @@
   color-scheme: dark;
 }
 
+/* Galaxy: the lighter indigo set from the Settings board. */
+:root[data-theme='galaxy'] {
+  --bg: #0b111c;
+  --surface: #121a28;
+  --surface-2: #1a2336;
+  --sidebar: #0e1626;
+  --line: #24304a;
+  --line-2: #2a3552;
+  --field: #101826;
+  --field-line: #2a3552;
+  --panel: #151e30;
+  --glass: rgba(18, 26, 40, 0.96);
+  --scrim: rgba(11, 17, 28, 0.85);
+  --hover: #1b2539;
+  --line-soft: #1d2740;
+  --switch-off: #36415f;
+  --placeholder: linear-gradient(150deg, #2c3654, #121a28);
+  --space:
+    radial-gradient(ellipse 70% 320px at 70% 0%, rgba(127, 141, 224, 0.25), transparent 75%),
+    radial-gradient(ellipse 45% 200px at 20% 0%, rgba(196, 127, 160, 0.14), transparent 75%),
+    radial-gradient(1px 1px at 120px 40px, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1px 1px at 520px 90px, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1.5px 1.5px at 860px 30px, rgba(255, 201, 163, 0.5), transparent),
+    #0b111c;
+}
+
+/* Light: the same tokens, darker accents so text keeps its contrast. */
+:root[data-theme='light'] {
+  --bg: #f3f5f9;
+  --surface: #ffffff;
+  --surface-2: #e9ecf3;
+  --sidebar: #e7eaf2;
+  --line: #d5dae6;
+  --line-2: #cfd4e2;
+  --text: #161a2b;
+  --text-muted: #4f5670;
+  --text-dim: #5f667f;
+  --text-soft: #2c3248;
+  --accent: #9b4f63;
+  --ok: #2f7663;
+  --warn: #6e52a8;
+  --field: #ffffff;
+  --field-line: #cfd4e2;
+  --indigo: #4553b8;
+  --peach: #b5602c;
+  --panel: #ffffff;
+  --glass: rgba(255, 255, 255, 0.97);
+  --scrim: rgba(243, 245, 249, 0.9);
+  --hover: #e3e7f0;
+  --line-soft: #e1e5ee;
+  --switch-off: #c3c9d8;
+  --danger: #b4383d;
+  --placeholder: linear-gradient(150deg, #d5dae6, #eef0f5);
+  --space:
+    radial-gradient(ellipse 55% 220px at 85% 0%, rgba(196, 127, 160, 0.12), transparent 75%),
+    radial-gradient(ellipse 45% 200px at 35% 0%, rgba(127, 141, 224, 0.1), transparent 75%),
+    #f3f5f9;
+  color-scheme: light;
+}
+
 html, body {
   margin: 0;
   background: var(--bg);
@@ -42,7 +112,7 @@ html, body {
 
 button {
   font: inherit;
-  color: #05070d;
+  color: var(--on-primary);
   font-weight: 600;
   background: var(--primary);
   border: 0;
@@ -176,7 +246,7 @@ select:focus-visible {
 .options button:not(.tall)[aria-checked='true'] {
   border-color: var(--text);
   background: var(--text);
-  color: #05070d;
+  color: var(--on-primary);
 }
 .options button.tall[aria-checked='true'] {
   border-color: var(--accent);
@@ -212,7 +282,7 @@ select:focus-visible {
   min-height: 44px;
 }
 .row + .row {
-  border-top: 1px solid #151b2f;
+  border-top: 1px solid var(--line-soft);
 }
 .row > .what {
   flex: 1;
@@ -232,7 +302,7 @@ select:focus-visible {
   padding: 3px;
   border-radius: 14px;
   border: 0;
-  background: #2f3755;
+  background: var(--switch-off);
   display: flex;
 }
 .switch::after {

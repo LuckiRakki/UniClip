@@ -402,7 +402,7 @@
     align-items: center;
     gap: 14px;
     padding: 0 28px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid var(--line-soft);
   }
   .back {
     display: flex;
@@ -487,7 +487,7 @@
   .panel {
     border: 1px solid var(--line);
     border-radius: 14px;
-    background: rgba(11, 15, 26, 0.85);
+    background: var(--glass);
     padding: 16px;
   }
   aside {
@@ -606,6 +606,7 @@
     padding: 4px 10px;
     border-radius: 8px;
     background: rgba(5, 7, 13, 0.75);
+    color: #fff;
     font-size: 13px;
   }
   .playhead {
@@ -705,7 +706,7 @@
     gap: 8px;
   }
   .error {
-    color: #f0a0a0;
+    color: var(--danger);
   }
   dl {
     display: grid;

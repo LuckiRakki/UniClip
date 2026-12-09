@@ -261,7 +261,7 @@
     background: var(--peach);
   }
   .source + .source {
-    border-top: 1px solid #151b2f;
+    border-top: 1px solid var(--line-soft);
   }
   .volume {
     display: flex;

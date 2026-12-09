@@ -4,8 +4,15 @@ import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/space-grotesk/wght.css';
 import './theme.css';
 import App from './App.svelte';
+import { settings, loadSettings } from './settings.svelte.js';
 import Overlay from './Overlay.svelte';
 import ToastWindow from './ToastWindow.svelte';
 
 const page = location.hash.startsWith('#overlay') ? Overlay : location.hash.startsWith('#toast') ? ToastWindow : App;
-mount(page, { target: document.getElementById('app') });
+// The theme is set before the first paint in the main window and the toast; the game overlay stays dark.
+(page === Overlay ? Promise.resolve() : loadSettings())
+  .catch(() => {})
+  .finally(() => {
+    if (page !== Overlay) document.documentElement.dataset.theme = settings.value?.theme ?? 'midnight';
+    mount(page, { target: document.getElementById('app') });
+  });
