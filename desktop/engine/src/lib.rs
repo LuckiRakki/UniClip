@@ -156,6 +156,7 @@ fn run(cfg: Config, save: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::s
     // Every track's timestamps count from here, so audio and video line up.
     let t0 = Instant::now();
     let (atx, arx) = channel();
+    let (mtx, mrx) = channel();
     let mut tracks = vec![enc.track()];
     let mut audio = Vec::new();
     let mut audio_note = String::new();
@@ -163,7 +164,8 @@ fn run(cfg: Config, save: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::s
         if !on {
             continue;
         }
-        match audio::Audio::start(src, tracks.len() as u8, t0, atx.clone()) {
+        let tap = Some((audio.len(), mtx.clone()));
+        match audio::Audio::start(src, tracks.len() as u8, t0, atx.clone(), tap) {
             Ok(a) => {
                 tracks.push(a.track.clone());
                 audio.push(a);
@@ -172,6 +174,28 @@ fn run(cfg: Config, save: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::s
             Err(e) => audio_note += &format!(", {e}"),
         }
     }
+    drop(mtx); // the sources hold the only senders, so the mixer ends with them
+    // With several sources, track 1 is all of them mixed (what players play), then each on its own.
+    let n = audio.len();
+    let mixer = if n > 1 {
+        match audio::Mixer::start(n as u8 + 1, n, mrx, atx.clone()) {
+            Ok(m) => {
+                tracks.insert(1, m.track.clone());
+                Some(m)
+            }
+            Err(e) => {
+                audio_note += &format!(", mix: {e}");
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let remap = |id: u8| match (&mixer, id as usize) {
+        (Some(_), i) if i == n + 1 => 1,
+        (Some(_), i) => i as u8 + 1,
+        (None, _) => id,
+    };
     drop(atx);
     let info = StreamInfo { tracks, fps: cfg.fps };
 
@@ -202,7 +226,10 @@ fn run(cfg: Config, save: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::s
             // A save closes the current segment with a forced keyframe, so the clip ends now, not up to 2 s ago.
             let force = save.swap(false, Ordering::Relaxed);
             save_armed |= force;
-            cur.packets.extend(arx.try_iter());
+            cur.packets.extend(arx.try_iter().map(|mut p| {
+                p.stream = remap(p.stream);
+                p
+            }));
             let pts = (t0.elapsed().as_secs_f64() * cfg.fps as f64).round() as i64;
             let r = enc.encode(&last, pts, force, &mut |p| {
                 if p.key && !cur.packets.is_empty() {
@@ -236,6 +263,7 @@ fn run(cfg: Config, save: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::s
         }
     }
     drop(audio); // stops and joins the audio threads
+    drop(mixer); // then the mixer, whose input they were
     drop(tx); // ends the buffer thread, which deletes the segment folder
     let _ = buf_thread.join();
     result

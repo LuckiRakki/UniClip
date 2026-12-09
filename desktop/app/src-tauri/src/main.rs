@@ -7,6 +7,7 @@
 mod games;
 mod library;
 mod settings;
+mod sound;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -87,6 +88,9 @@ fn set_status(app: &AppHandle, f: impl FnOnce(&mut Status)) {
 fn on_engine_event(app: AppHandle) -> uniclip_engine::OnEvent {
     Arc::new(move |e| match e {
         Event::Saved(p) => {
+            if state(&app).settings.lock().unwrap().save_sound {
+                sound::play_saved();
+            }
             let name = p.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let _ = app.notification().builder().title("Clip saved").body(name).show();
             set_status(&app, |s| s.last_clip = Some(p.display().to_string()));

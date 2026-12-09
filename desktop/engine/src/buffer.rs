@@ -49,6 +49,8 @@ pub enum TrackKind {
 
 #[derive(Clone)]
 pub struct Track {
+    /// Track title editors show ("All audio", "Microphone").
+    pub name: &'static str,
     pub codec_id: ff::AVCodecID,
     pub kind: TrackKind,
     pub time_base: ff::AVRational,
@@ -262,6 +264,11 @@ impl Mp4 {
                 std::ptr::copy_nonoverlapping(t.extradata.as_ptr(), par.extradata, n);
                 par.extradata_size = n as i32;
                 (*st).time_base = t.time_base;
+                let name = CString::new(t.name).unwrap();
+                // MP4 stores track names as the handler name; other muxers use the title.
+                for key in [c"title", c"handler_name"] {
+                    ff::av_dict_set(&mut (*st).metadata, key.as_ptr(), name.as_ptr(), 0);
+                }
             }
             let r = ff::avio_open(&mut (*oc).pb, cpath.as_ptr(), ff::AVIO_FLAG_WRITE as i32);
             if r < 0 {

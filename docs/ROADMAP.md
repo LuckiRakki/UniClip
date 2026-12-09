@@ -229,6 +229,8 @@ Rough sizes assume one developer working part-time. Treat them as relative effor
 - Replay buffer with configurable length, resolution, FPS, bitrate and encoder.
 - Buffer mode setting: Disk (default) or RAM, with the memory estimate, live usage, and the "drive can't keep up" warning.
 - Audio: system + mic on separate tracks.
+- **Volume per audio source** in Settings (game, Discord, system, mic), 0 to 200%, applied before encoding so it is baked into every track. Fixes a quiet mic without changing Windows settings.
+- **Audio source toggles** (details in FEATURES.md): switch each source on or off (game, system sound, Discord, mic), and choose one combined track, separate tracks, or both (mixed track first, then each source).
 - Optional per-app audio capture so voice chat (e.g. Discord) gets its own track, separate from game sound. Useful on its own for muting friends in the editor, and the groundwork for the voice recognition idea below.
 - Hotkeys beyond Save clip: Screenshot (PNG of the game window, saved to the same library), Mute mic, Open UniClip.
 - Storage: clips folder choice, size cap, and a "disk nearly full" warning.
@@ -242,10 +244,12 @@ Rough sizes assume one developer working part-time. Treat them as relative effor
   - Out of scope: clips that exist only on Medal's cloud. UniClip doesn't use Medal's private API; the importer tells people to download those from Medal first. Say "Import from Medal" in plain text, with no Medal logo.
 - Game detection and auto-naming (`Game - 2026-12-08 15-30-12.mp4`).
 - **Game folders** (details in FEATURES.md): clips and screenshots save to `Clips\<Game>\`, desktop clips to `Clips\Desktop`, unknown apps to `Clips\Other`. Names are cleaned up for Windows. Unknown games can be named in one click from the clip ("This is <Game>"), which moves it.
+- **Game name fixer** (details in FEATURES.md): proper titles instead of exe or folder names ("GarrysMod" becomes "Garry's Mod"). Looked up locally from Steam, Epic and Xbox install data and a built-in list, with a manual rename as the fallback.
 - **Game icons, all local:** taken from the game's .exe when it's detected, or from Steam's locally cached library art, and cached as small PNGs. Custom image override. No online lookups by default.
 - Local library: grid view, thumbnails, play, delete, open folder.
 - Game filter and sort in the Library showing icon, name and clip count, and a game icon next to the game name on each clip card.
 - Clip-saved notification and sound.
+- **"Clipping is on" overlay** when a game starts (Lucki's call: a true in-game overlay, not a Windows notification): a small banner such as "Clipping Fortnite · Alt+F10 saves" for about 3 seconds, then gone. Switch in Settings (on by default), with the Windows notification as the alternative. Built as a transparent, click-through, always-on-top window, with no injection into the game, so it is anti-cheat safe and costs nothing once it closes. It shows over borderless and windowed games; exclusive fullscreen falls back to the notification. This is the one allowed exception to the no-overlay rule in section 1b, because it only shows briefly at game start.
 - Look and feel: Midnight theme as the default, the animated UniClip logo on launch and when a clip is saved, and the hollow-planet loading spinner.
 - **UI rules for every phase:** animations live only in the open window, so tray-only idle RAM is unchanged when the window is closed. Nothing draws over a running game (see section 1b).
 - **Milestone (v0.1):** you can use UniClip daily instead of another clipper, without a server. **Memory benchmark passes: under 200 MB idle with the replay buffer running.**
