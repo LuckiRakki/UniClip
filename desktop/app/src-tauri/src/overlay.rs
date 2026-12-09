@@ -6,7 +6,6 @@
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
-use tauri_plugin_notification::NotificationExt;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
 use windows::Win32::UI::Shell::{QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState};
@@ -37,7 +36,7 @@ fn encode(s: &str) -> String {
 /// Shows `title` and `sub` over the game window `hwnd` for a few seconds.
 pub fn show(app: &AppHandle, hwnd: isize, title: &str, sub: &str) {
     if exclusive_fullscreen() {
-        let _ = app.notification().builder().title(title).body(sub).show();
+        crate::notify::show(title, sub);
         return;
     }
     if let Some(old) = app.get_webview_window(LABEL) {
