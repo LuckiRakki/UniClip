@@ -229,6 +229,7 @@ Rough sizes assume one developer working part-time. Treat them as relative effor
 - Replay buffer with configurable length, resolution, FPS, bitrate and encoder.
 - Buffer mode setting: Disk (default) or RAM, with the memory estimate, live usage, and the "drive can't keep up" warning.
 - Audio: system + mic on separate tracks.
+- **Volume per audio source** in Settings (game, Discord, system, mic), 0 to 200%, applied before encoding so it is baked into every track. Fixes a quiet mic without changing Windows settings.
 - **Audio source toggles** (details in FEATURES.md): switch each source on or off (game, system sound, Discord, mic), and choose one combined track, separate tracks, or both (mixed track first, then each source).
 - Optional per-app audio capture so voice chat (e.g. Discord) gets its own track, separate from game sound. Useful on its own for muting friends in the editor, and the groundwork for the voice recognition idea below.
 - Hotkeys beyond Save clip: Screenshot (PNG of the game window, saved to the same library), Mute mic, Open UniClip.
@@ -248,7 +249,7 @@ Rough sizes assume one developer working part-time. Treat them as relative effor
 - Local library: grid view, thumbnails, play, delete, open folder.
 - Game filter and sort in the Library showing icon, name and clip count, and a game icon next to the game name on each clip card.
 - Clip-saved notification and sound.
-- **"Clipping is on" notice** when a game starts: a Windows notification such as "Clipping Fortnite · Alt+F10 saves", with an on/off switch in Settings (on by default). It is a notification, not something drawn over the game (see section 1b); a true in-game overlay stays an opt-in idea for later.
+- **"Clipping is on" overlay** when a game starts (Lucki's call: a true in-game overlay, not a Windows notification): a small banner such as "Clipping Fortnite · Alt+F10 saves" for about 3 seconds, then gone. Switch in Settings (on by default), with the Windows notification as the alternative. Built as a transparent, click-through, always-on-top window, with no injection into the game, so it is anti-cheat safe and costs nothing once it closes. It shows over borderless and windowed games; exclusive fullscreen falls back to the notification. This is the one allowed exception to the no-overlay rule in section 1b, because it only shows briefly at game start.
 - Look and feel: Midnight theme as the default, the animated UniClip logo on launch and when a clip is saved, and the hollow-planet loading spinner.
 - **UI rules for every phase:** animations live only in the open window, so tray-only idle RAM is unchanged when the window is closed. Nothing draws over a running game (see section 1b).
 - **Milestone (v0.1):** you can use UniClip daily instead of another clipper, without a server. **Memory benchmark passes: under 200 MB idle with the replay buffer running.**
