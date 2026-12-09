@@ -47,6 +47,10 @@ pub struct Settings {
     pub first_run_done: bool,
     /// User renames: detected game name (or its folder name) to the name the user picked.
     pub game_names: BTreeMap<String, String>,
+    /// Games shown under Pinned Games in the sidebar, by folder name.
+    pub pinned_games: Vec<String>,
+    /// Look-alike game pairs ("a|b", sorted) the user chose to keep separate.
+    pub keep_separate: Vec<String>,
 }
 
 /// Global hotkeys in the global-shortcut plugin's format ("alt+F10", "ctrl+shift+KeyM"); "" is unbound.
@@ -127,6 +131,8 @@ impl Default for Settings {
             save_sound: true,
             game_overlay: true,
             game_names: BTreeMap::new(),
+            pinned_games: Vec::new(),
+            keep_separate: Vec::new(),
             first_run_done: false,
         }
     }

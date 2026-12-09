@@ -4,14 +4,14 @@
   import { gameIcon, gameAbbr } from './games.js';
   import { icons } from './settings.svelte.js';
 
-  let { game } = $props();
+  let { game, size = 18 } = $props();
   let src = $derived(icons.map[game]);
 </script>
 
 {#if src}
-  <img class="gicon" src={convertFileSrc(src)} alt="" aria-hidden="true" />
+  <img class="gicon" style:width="{size}px" style:height="{size}px" src={convertFileSrc(src)} alt="" aria-hidden="true" />
 {:else}
-  <span class="gicon" style="background: {gameIcon(game)}" aria-hidden="true">{gameAbbr(game)}</span>
+  <span class="gicon" style="background: {gameIcon(game)}" style:width="{size}px" style:height="{size}px" style:font-size="{size / 2}px" style:border-radius="{size / 3.6}px" aria-hidden="true">{gameAbbr(game)}</span>
 {/if}
 
 <style>

@@ -3,6 +3,7 @@
   import { listen } from '@tauri-apps/api/event';
   import Library from './Library.svelte';
   import Clip from './Clip.svelte';
+  import Games from './Games.svelte';
   import Settings from './Settings.svelte';
   import Capture from './Capture.svelte';
   import MedalImport from './MedalImport.svelte';
@@ -16,6 +17,13 @@
   // The clip open in the viewer, over the Library.
   let open = $state(null);
   const libraryPages = ['library', 'favorites', 'collections'];
+  // A game picked from the sidebar or the Games page filters the Library.
+  let gameFilter = $state('');
+  function showGame(name) {
+    gameFilter = name;
+    page = 'library';
+    open = null;
+  }
   let clips = $state([]);
   // False until the first list arrives, so the Library shows the spinner instead of "no clips".
   let loaded = $state(false);
@@ -68,15 +76,18 @@
   });
   let cap = $derived(settings.value?.storage_cap_gb ?? 0);
   let used = $derived(clips.reduce((n, c) => n + c.size, 0));
-  // Top games by clip count, like the mockup's pinned games (pinning itself comes later).
+  // Pinned games, or the top games by clip count until something is pinned.
   let topGames = $derived.by(() => {
     const counts = new Map();
     for (const c of clips) counts.set(c.game, (counts.get(c.game) ?? 0) + 1);
+    const pinned = (settings.value?.pinned_games ?? []).filter((g) => counts.has(g));
+    if (pinned.length) return pinned.map((g) => [g, counts.get(g)]);
     return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 4);
   });
 
   const icons = {
     library: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    games: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r="1"/><circle cx="17.5" cy="14" r="1"/>',
     favorites: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1-4.5-4.2 6.1-.8z"/>',
     collections: '<path d="M3 7h7l2 2h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
     capture: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>',
@@ -85,7 +96,7 @@
 </script>
 
 {#snippet navlink(id, label, count)}
-  <button class="navlink" class:active={page === id} aria-current={page === id ? 'page' : undefined} onclick={() => ((page = id), (open = null))}>
+  <button class="navlink" class:active={page === id} aria-current={page === id ? 'page' : undefined} onclick={() => ((page = id), (open = null), (gameFilter = ''))}>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">{@html icons[id]}</svg>
     <span class="grow">{label}</span>
     {#if count !== undefined}<span class="count">{count}</span>{/if}
@@ -112,18 +123,19 @@
 
     <nav aria-label="Main">
       {@render navlink('library', 'Library', clips.length)}
+      {@render navlink('games', 'Games', new Set(clips.map((c) => c.game)).size)}
       {@render navlink('favorites', 'Favorites', clips.filter((c) => c.fav).length)}
       {@render navlink('collections', 'Collections', clips.filter((c) => c.collections?.length).length)}
     </nav>
 
     {#if topGames.length}
       <div class="group">
-        <span class="heading">Games</span>
+        <span class="heading">{settings.value?.pinned_games?.length ? 'Pinned Games' : 'Top Games'}</span>
         {#each topGames as [name, n] (name)}
-          <div class="gamelink">
+          <button class="gamelink" class:active={page === 'library' && gameFilter === name} onclick={() => showGame(name)}>
             <GameIcon game={name} />
             <span class="grow ellipsis">{name}</span><span class="count">{n}</span>
-          </div>
+          </button>
         {/each}
       </div>
     {/if}
@@ -159,7 +171,9 @@
     {:else if libraryPages.includes(page) && open}
       {#key open.path}<Clip clip={open} onclose={() => (open = null)} onsaved={loadClips} />{/key}
     {:else if libraryPages.includes(page)}
-      {#key page}<Library view={page} {clips} {loaded} {status} {saveKey} onrenamed={loadClips} onopen={(c) => (open = c)} />{/key}
+      {#key page + gameFilter}<Library view={page} initialGame={page === 'library' ? gameFilter : ''} {clips} {loaded} {status} {saveKey} onrenamed={loadClips} onopen={(c) => (open = c)} />{/key}
+    {:else if page === 'games'}
+      <Games {clips} onshow={showGame} onchanged={loadClips} />
     {:else if page === 'capture'}
       <Capture {status} onchanged={() => (loadKeys(), loadClips())} />
     {:else}
@@ -292,15 +306,18 @@
     background: transparent;
   }
   .gamelink {
+    width: 100%;
     height: 34px;
     font-weight: 400;
     color: var(--text-soft);
   }
-  .navlink:hover {
+  .navlink:hover,
+  .gamelink:hover {
     background: #141a2d;
     color: var(--text);
   }
-  .navlink.active {
+  .navlink.active,
+  .gamelink.active {
     color: #fff;
     background: linear-gradient(90deg, rgba(196, 127, 160, 0.22), rgba(127, 141, 224, 0.08));
   }

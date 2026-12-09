@@ -275,6 +275,10 @@ fn rename_game(app: AppHandle, old: String, new: String) -> Result<String, Strin
         *v = new.clone();
     }
     s.game_names.insert(old.clone(), new.clone());
+    for p in s.pinned_games.iter_mut().filter(|p| **p == old) {
+        *p = new.clone();
+    }
+    s.pinned_games.dedup();
     s.save(&st.settings_path).map_err(|e| e.to_string())?;
     drop(s);
     // The running buffer would keep saving into the old folder: restart it under the new name.
@@ -556,6 +560,15 @@ fn set_clip_game(app: AppHandle, paths: Vec<String>, game: String) -> Result<(),
         st.meta.moved(&p, &to);
     }
     Ok(())
+}
+
+#[tauri::command]
+fn open_game_folder(app: AppHandle, game: String) -> Result<(), String> {
+    let dir = state(&app).settings.lock().unwrap().clips_dir.join(games::folder_name(&game));
+    if !dir.is_dir() {
+        return Err("that game has no folder in the clips folder".into());
+    }
+    std::process::Command::new("explorer").arg(dir).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
@@ -906,6 +919,7 @@ fn main() {
             delete_collection,
             delete_clips,
             set_clip_game,
+            open_game_folder,
             compress_plan,
             export_clip,
             cancel_export,
