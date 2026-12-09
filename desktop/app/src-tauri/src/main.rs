@@ -7,6 +7,7 @@
 mod games;
 mod library;
 mod medal;
+mod notify;
 mod overlay;
 mod settings;
 mod sound;
@@ -25,7 +26,6 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuil
 use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
-use tauri_plugin_notification::NotificationExt;
 use uniclip_engine::{Config, Engine, Event, Gain, Mode, Target};
 
 /// How often the foreground window is checked for a game.
@@ -102,7 +102,7 @@ fn on_engine_event(app: AppHandle) -> uniclip_engine::OnEvent {
                 sound::play_saved();
             }
             let name = p.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            let _ = app.notification().builder().title("Clip saved").body(name).show();
+            notify::show("Clip Saved", &name);
             set_status(&app, |s| s.last_clip = Some(p.display().to_string()));
             check_storage(&app);
         }
@@ -114,10 +114,10 @@ fn on_engine_event(app: AppHandle) -> uniclip_engine::OnEvent {
             check_storage(&app);
         }
         Event::ScreenshotFailed(e) => {
-            let _ = app.notification().builder().title("Screenshot not saved").body(&e).show();
+            notify::show("Screenshot Not Saved", &e);
         }
         Event::SaveFailed(e) => {
-            let _ = app.notification().builder().title("Clip not saved").body(&e).show();
+            notify::show("Clip Not Saved", &e);
             set_status(&app, |s| s.detail = Some(format!("Clip save failed: {e}")));
         }
         Event::DriveBehind => set_status(&app, |s| s.detail = Some("Your drive can't keep up with the replay buffer. Try RAM mode or a lower bitrate.".into())),
@@ -141,7 +141,7 @@ fn check_storage(app: &AppHandle) {
     let old = st.status.lock().unwrap().storage_warning.clone();
     if warning != old {
         if let Some(w) = &warning {
-            let _ = app.notification().builder().title("UniClip storage").body(w).show();
+            notify::show("UniClip Storage", w);
         }
         set_status(app, |s| s.storage_warning = warning);
     }
@@ -688,9 +688,9 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| open_window(app)))
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            notify::register(&app.path().app_data_dir()?);
             let handle = app.handle().clone();
             let settings_path = app.path().app_config_dir()?.join("settings.json");
             let settings = Settings::load(&settings_path);
