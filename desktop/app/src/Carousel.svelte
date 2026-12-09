@@ -11,7 +11,7 @@
   let range = $state('week');
   let ci = $state(0);
   let progress = $state(0);
-  let hover = $state(false);
+  let paused = $state(false);
   let active = $state(document.hasFocus() && !document.hidden);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let auto = $state(!reduced && (settings.value?.carousel_auto ?? true));
@@ -40,7 +40,7 @@
 
   const cur = $derived(list.length ? list[ci % list.length] : null);
   const next = $derived(list.length > 1 ? list[(ci + 1) % list.length] : null);
-  const playing = $derived(active && !hover && !!cur);
+  const playing = $derived(active && !paused && !!cur);
 
   $effect(() => {
     const update = () => (active = document.hasFocus() && !document.hidden);
@@ -104,7 +104,7 @@
       <button class="ctl sq" onclick={() => go(ci - 1)} aria-label="Previous clip">‹</button>
       <button class="ctl sq" onclick={() => go(ci + 1)} aria-label="Next clip">›</button>
     </div>
-    <div class="stage" role="group" onpointerenter={() => (hover = true)} onpointerleave={() => (hover = false)}>
+    <div class="stage" role="group">
       <div class="amb" aria-hidden="true" style:background="radial-gradient(ellipse 60% 70% at 50% 50%, {cur?.tint ?? '#3a46a8'}, transparent 70%)"></div>
       {#each list as c, i (c.path)}
         {@const off = offset(i)}
@@ -135,6 +135,9 @@
         </button>
       {/each}
       {#if next && progress > 0.6}<video class="pre" src={convertFileSrc(next.path)} preload="auto" muted aria-hidden="true"></video>{/if}
+      <button class="play" onclick={() => (paused = !paused)} aria-label={paused ? 'Play' : 'Pause'} title={paused ? 'Play' : 'Pause'}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{#if paused}<path d="M7 5v14l12-7z" />{:else}<path d="M6 5h4v14H6zM14 5h4v14h-4z" />{/if}</svg>
+      </button>
       <button class="mute" onclick={toggleMute} aria-label={muted ? 'Turn sound on' : 'Mute'} title="Remembers your last choice">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d={muted ? 'M16 9l5 6M21 9l-5 6' : 'M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12'} /></svg>
         {muted ? 'Muted' : 'Sound On'}
@@ -339,6 +342,20 @@
     display: block;
     height: 100%;
     background: linear-gradient(90deg, #c47fa0, #ffc9a3);
+  }
+  .play {
+    position: absolute;
+    left: calc(50% - 232px);
+    bottom: 54px;
+    z-index: 50;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    background: rgba(5, 7, 13, 0.75);
+    color: #eceaf2;
   }
   .mute {
     position: absolute;
