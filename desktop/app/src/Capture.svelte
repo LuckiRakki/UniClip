@@ -5,7 +5,7 @@
   import Hotkeys from './Hotkeys.svelte';
   import { settings, loadSettings, saveSettings } from './settings.svelte.js';
 
-  let { status, onchanged } = $props();
+  let { status, onchanged, title = 'Capture & hotkeys', sub = 'Changes apply right away. The buffer restarts when capture settings change.' } = $props();
 
   const presets = [
     { id: 'light', label: 'Light', sub: '30 fps · 10 Mbps', fps: 30, mbps: 10 },
@@ -39,8 +39,8 @@
 <div class="page">
   <div class="page-head">
     <div>
-      <h1>Capture &amp; hotkeys</h1>
-      <span class="sub">Changes apply right away. The buffer restarts when capture settings change.</span>
+      <h1>{title}</h1>
+      <span class="sub">{sub}</span>
     </div>
     {#if status}
       <div class="pill">

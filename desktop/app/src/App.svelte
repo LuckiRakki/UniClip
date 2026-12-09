@@ -6,7 +6,7 @@
   import Capture from './Capture.svelte';
   import { gameIcon, gameAbbr } from './games.js';
   import { formatSize } from './format.js';
-  import { settings, loadSettings } from './settings.svelte.js';
+  import { settings, loadSettings, saveSettings } from './settings.svelte.js';
 
   let status = $state(null);
   let page = $state('library');
@@ -126,7 +126,13 @@
   </aside>
 
   <main>
-    {#if page === 'library'}
+    {#if settings.value && !settings.value.first_run_done}
+      <Capture {status} onchanged={() => (loadKeys(), loadClips())} title="Welcome to UniClip" sub="Check these defaults. Everything here can be changed later in Capture & hotkeys." />
+      <div class="finish">
+        <span class="muted">UniClip starts clipping as soon as you open a game.</span>
+        <button onclick={() => saveSettings({ first_run_done: true })}>Start clipping</button>
+      </div>
+    {:else if page === 'library'}
       <Library {clips} {status} {saveKey} onrenamed={loadClips} />
     {:else if page === 'capture'}
       <Capture {status} onchanged={() => (loadKeys(), loadClips())} />
@@ -303,6 +309,21 @@
     padding: 12px;
     border-top: 1px solid var(--line);
     font-size: 13px;
+  }
+  .finish {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 16px;
+    padding: 16px 32px;
+    border-top: 1px solid var(--line);
+    background: rgba(5, 7, 13, 0.92);
+    backdrop-filter: blur(8px);
+  }
+  .finish button {
+    padding: 10px 22px;
   }
   .bar {
     align-self: stretch;
