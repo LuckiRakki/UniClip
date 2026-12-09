@@ -3,7 +3,7 @@
   // chips arrive with their features.
   import { invoke, convertFileSrc } from '@tauri-apps/api/core';
   import { formatSize, formatDuration, formatDate } from './format.js';
-  import { gameIcon, gameAbbr } from './games.js';
+  import GameIcon from './GameIcon.svelte';
   import MedalImport from './MedalImport.svelte';
 
   let { clips, status, saveKey, onrenamed } = $props();
@@ -148,7 +148,7 @@
           <div class="meta">
             <span class="title" title={clip.title}>{clip.title}</span>
             <span class="sub">
-              <span class="gicon" style="background: {gameIcon(clip.game)}" aria-hidden="true">{gameAbbr(clip.game)}</span>
+              <GameIcon game={clip.game} />
               <span class="ellipsis">{clip.game} · {formatDate(clip.modified)} · {formatSize(clip.size)}</span>
             </span>
           </div>
@@ -367,16 +367,6 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .gicon {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    border-radius: 5px;
-    font: 700 9px var(--font-ui);
-    display: grid;
-    place-items: center;
-    color: #fff;
   }
   .empty {
     padding: 80px 0;

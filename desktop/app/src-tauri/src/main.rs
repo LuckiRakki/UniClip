@@ -165,6 +165,14 @@ fn switch_to(app: &AppHandle, source: Source) {
         Source::Game(g) => {
             let folder = games::folder_name(&g.name);
             adopt_old_folder(&settings.clips_dir, &games::folder_name(&g.key), &folder);
+            let icon = state(app).thumbs_dir.join("icons").join(format!("{folder}.png"));
+            if !icon.exists() {
+                let exe = g.exe.clone();
+                std::thread::spawn(move || {
+                    let _ = std::fs::create_dir_all(icon.parent().unwrap());
+                    let _ = games::save_icon(&exe, &icon);
+                });
+            }
             (Target::Window(g.hwnd), folder)
         }
     };
@@ -432,6 +440,13 @@ fn allow_assets(app: &AppHandle) {
         let _ = scope.allow_directory(dir, true);
     }
     let _ = scope.allow_directory(&st.thumbs_dir, true);
+}
+
+/// Game folder name to its icon file, for games UniClip has seen running.
+#[tauri::command(async)]
+fn game_icons(app: AppHandle) -> std::collections::HashMap<String, PathBuf> {
+    let dir = state(&app).thumbs_dir.join("icons");
+    std::fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| Some((e.path().file_stem()?.to_str()?.to_string(), e.path()))).collect()
 }
 
 #[tauri::command(async)]
@@ -788,6 +803,7 @@ fn main() {
             get_hotkeys,
             set_hotkey,
             rename_game,
+            game_icons,
             medal_find,
             medal_pick,
             medal_import,
