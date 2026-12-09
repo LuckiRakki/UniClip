@@ -7,8 +7,10 @@ import App from './App.svelte';
 import { settings, loadSettings } from './settings.svelte.js';
 import Overlay from './Overlay.svelte';
 import ToastWindow from './ToastWindow.svelte';
+import TrayMenu from './TrayMenu.svelte';
 
-const page = location.hash.startsWith('#overlay') ? Overlay : location.hash.startsWith('#toast') ? ToastWindow : App;
+const routes = { '#overlay': Overlay, '#toast': ToastWindow, '#traymenu': TrayMenu };
+const page = routes[location.hash.split('?')[0]] ?? App;
 // The theme is set before the first paint in the main window and the toast; the game overlay stays dark.
 (page === Overlay ? Promise.resolve() : loadSettings())
   .catch(() => {})
