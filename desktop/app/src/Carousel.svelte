@@ -345,9 +345,8 @@
   }
   .play {
     position: absolute;
-    /* Just left of the mute button, clear of the title. */
-    right: calc(50% - 232px + 88px);
-    bottom: 54px;
+    left: 14px;
+    bottom: 12px;
     z-index: 50;
     width: 30px;
     height: 30px;
