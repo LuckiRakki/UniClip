@@ -17,6 +17,8 @@ tauri-plugin-global-shortcut = "2"
 tauri-winrt-notification = "0.8"
 # Already used by Tauri for PNG icons; writes game icons with transparency.
 png = "0.18"
+# Reads Medal's library database (read-only, on a copy) for titles and favorites.
+rusqlite = { version = "0.37", features = ["bundled"] }
 tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

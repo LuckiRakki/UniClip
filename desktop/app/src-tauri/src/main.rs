@@ -330,7 +330,12 @@ fn medal_import(app: AppHandle, dir: String, mode: medal::Mode) {
         let emit = |p: &medal::Progress, finished: bool| {
             let _ = app.emit("medal", serde_json::json!({ "progress": p, "finished": finished }));
         };
-        let result = medal::import(&root, &clips_dir, mode, |p| emit(p, false));
+        let info = medal::library();
+        let result = medal::import(&root, &clips_dir, mode, &info, |p| emit(p, false));
+        if !result.fav_paths.is_empty() {
+            let fav = meta::Change { fav: Some(true), ..Default::default() };
+            let _ = state(&app).meta.change(&result.fav_paths, &fav);
+        }
         if mode == medal::Mode::Leave {
             let st = state(&app);
             let mut s = st.settings.lock().unwrap();
