@@ -14,7 +14,7 @@ const LABEL: &str = "overlay";
 const SIZE: (f64, f64) = (400.0, 88.0);
 const SHOWN_FOR: Duration = Duration::from_millis(3500);
 
-fn exclusive_fullscreen() -> bool {
+pub fn exclusive_fullscreen() -> bool {
     unsafe { SHQueryUserNotificationState() }.is_ok_and(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN)
 }
 
@@ -29,7 +29,7 @@ fn corner(hwnd: isize, width: f64, margin: i32) -> Option<PhysicalPosition<i32>>
     }
 }
 
-fn encode(s: &str) -> String {
+pub fn encode(s: &str) -> String {
     s.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 

@@ -5,6 +5,7 @@ import '@fontsource-variable/space-grotesk/wght.css';
 import './theme.css';
 import App from './App.svelte';
 import Overlay from './Overlay.svelte';
+import ToastWindow from './ToastWindow.svelte';
 
-const overlay = location.hash.startsWith('#overlay');
-mount(overlay ? Overlay : App, { target: document.getElementById('app') });
+const page = location.hash.startsWith('#overlay') ? Overlay : location.hash.startsWith('#toast') ? ToastWindow : App;
+mount(page, { target: document.getElementById('app') });

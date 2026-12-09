@@ -9,6 +9,7 @@
   import MedalImport from './MedalImport.svelte';
   import GameIcon from './GameIcon.svelte';
   import Logo from './Logo.svelte';
+  import Toast from './Toast.svelte';
   import { formatSize } from './format.js';
   import { settings, loadSettings, saveSettings, loadIcons } from './settings.svelte.js';
 
@@ -32,6 +33,19 @@
   let saves = $state(0);
   // Offered during first-run setup when a Medal folder is on this PC.
   let medal = $state(null);
+  // The clip-saved toast, when the window is on screen.
+  let toast = $state(null);
+
+  // Opens a clip by path (from the toast), after reloading the list if it's new.
+  async function openPath(path) {
+    toast = null;
+    if (!clips.some((c) => c.path === path)) await loadClips();
+    const c = clips.find((c) => c.path === path);
+    if (c) {
+      page = 'library';
+      open = c;
+    }
+  }
 
   async function loadKeys() {
     const rows = await invoke('get_hotkeys');
@@ -64,7 +78,15 @@
     const offClip = listen('clip', (e) => {
       clips = clips.map((c) => (c.path === e.payload.path ? e.payload : c));
     });
+    const offToast = listen('toast', (e) => (toast = e.payload));
+    const offOpen = listen('open-clip', (e) => {
+      invoke('take_pending_open');
+      openPath(e.payload);
+    });
+    invoke('take_pending_open').then((p) => p && openPath(p));
     return () => {
+      offToast.then((f) => f());
+      offOpen.then((f) => f());
       offStatus.then((f) => f());
       offClip.then((f) => f());
     };
@@ -201,9 +223,18 @@
       <Settings />
     {/if}
   </main>
+  {#if toast}
+    {#key toast.path}<div class="toast-slot"><Toast data={toast} onopen={openPath} onclose={() => (toast = null)} /></div>{/key}
+  {/if}
 </div>
 
 <style>
+  .toast-slot {
+    position: fixed;
+    top: 18px;
+    right: 22px;
+    z-index: 50;
+  }
   .app {
     display: grid;
     grid-template-columns: 232px 1fr;

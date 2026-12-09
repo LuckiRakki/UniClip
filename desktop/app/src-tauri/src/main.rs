@@ -12,6 +12,7 @@ mod meta;
 mod notify;
 mod overlay;
 mod settings;
+mod toast;
 mod sound;
 
 use std::path::PathBuf;
@@ -73,6 +74,8 @@ struct AppState {
     meta: meta::Meta,
     /// Marker hotkey presses, matched to clips when they're saved.
     markers: Mutex<Vec<std::time::SystemTime>>,
+    /// A clip the toast asked to open, for the window to pick up once it has loaded.
+    pending_open: Mutex<Option<String>>,
     /// When the last Save Clip was pressed: the saved clip ends there.
     last_save: Mutex<Option<std::time::SystemTime>>,
     thumbs_running: AtomicBool,
@@ -116,7 +119,7 @@ fn on_engine_event(app: AppHandle) -> uniclip_engine::OnEvent {
             }
             let name = p.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             attach_markers(&app, &p);
-            notify::show(if name.ends_with("(Recording)") { "Recording Saved" } else { "Clip Saved" }, &name);
+            toast::clip_saved(&app, &p, name.ends_with("(Recording)"));
             set_status(&app, |s| s.last_clip = Some(p.display().to_string()));
             check_storage(&app);
         }
@@ -629,6 +632,27 @@ fn set_clip_game(app: AppHandle, paths: Vec<String>, game: String) -> Result<(),
     Ok(())
 }
 
+/// Opens the window on a clip (the toast's Open button).
+#[tauri::command]
+fn open_in_app(app: AppHandle, path: String) -> Result<(), String> {
+    checked_clip(&app, &path)?;
+    *state(&app).pending_open.lock().unwrap() = Some(path.clone());
+    toast::close(&app);
+    open_window(&app);
+    let _ = app.emit_to("main", "open-clip", path);
+    Ok(())
+}
+
+#[tauri::command]
+fn take_pending_open(app: AppHandle) -> Option<String> {
+    state(&app).pending_open.lock().unwrap().take()
+}
+
+#[tauri::command]
+fn close_toast(app: AppHandle) {
+    toast::close(&app);
+}
+
 #[tauri::command]
 fn toggle_recording(app: AppHandle) {
     run_action(&app, "record");
@@ -930,6 +954,7 @@ fn main() {
                 thumbs_dir: app.path().app_cache_dir()?.join("thumbs"),
                 markers: Mutex::new(Vec::new()),
                 last_save: Mutex::new(None),
+                pending_open: Mutex::new(None),
                 meta: meta::Meta::load(app.path().app_data_dir()?.join("library.json")),
                 thumbs_running: AtomicBool::new(false),
                 pause_item: pause.clone(),
@@ -1006,6 +1031,9 @@ fn main() {
             set_clip_game,
             open_game_folder,
             toggle_recording,
+            open_in_app,
+            take_pending_open,
+            close_toast,
             compress_plan,
             export_clip,
             cancel_export,
