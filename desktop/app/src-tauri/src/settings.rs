@@ -48,6 +48,10 @@ pub struct Settings {
     pub carousel: bool,
     pub carousel_auto: bool,
     pub carousel_muted: bool,
+    /// Orbit: drift and glow, pausing on battery, and whether the window opens to "orbit" or "library".
+    pub orbit_animate: bool,
+    pub orbit_pause_battery: bool,
+    pub start_page: String,
     /// Setup was finished or skipped. Settings files from before the wizard count as done.
     #[serde(default = "done")]
     pub first_run_done: bool,
@@ -150,6 +154,9 @@ impl Default for Settings {
             carousel: true,
             carousel_auto: true,
             carousel_muted: true,
+            orbit_animate: true,
+            orbit_pause_battery: true,
+            start_page: "orbit".into(),
             game_names: BTreeMap::new(),
             pinned_games: Vec::new(),
             // Common password managers; the list is the user's to change.
@@ -174,6 +181,9 @@ impl Settings {
 
     /// Rejects values the engine can't use (the UI only offers valid ones; settings.json may not).
     pub fn validated(mut self) -> Result<Self, String> {
+        if !["orbit", "library"].contains(&self.start_page.as_str()) {
+            self.start_page = "orbit".into();
+        }
         if !["midnight", "galaxy", "light"].contains(&self.theme.as_str()) {
             self.theme = "midnight".into();
         }

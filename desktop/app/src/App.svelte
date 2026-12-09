@@ -4,6 +4,7 @@
   import Library from './Library.svelte';
   import Clip from './Clip.svelte';
   import Games from './Games.svelte';
+  import Orbit from './Orbit.svelte';
   import Settings from './Settings.svelte';
   import Capture from './Capture.svelte';
   import MedalImport from './MedalImport.svelte';
@@ -14,7 +15,8 @@
   import { settings, loadSettings, saveSettings, loadIcons } from './settings.svelte.js';
 
   let status = $state(null);
-  let page = $state('library');
+  // Orbit is the start screen unless Settings says Library.
+  let page = $state(settings.value?.start_page === 'library' ? 'library' : 'orbit');
   // The clip open in the viewer, over the Library.
   let open = $state(null);
   const libraryPages = ['library', 'favorites', 'collections'];
@@ -122,6 +124,7 @@
   });
 
   const icons = {
+    orbit: '<circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-20 12 12)"/>',
     library: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     games: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r="1"/><circle cx="17.5" cy="14" r="1"/>',
     favorites: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1-4.5-4.2 6.1-.8z"/>',
@@ -165,6 +168,7 @@
     {/if}
 
     <nav aria-label="Main">
+      {@render navlink('orbit', 'Orbit')}
       {@render navlink('library', 'Library', clips.length)}
       {@render navlink('games', 'Games', new Set(clips.map((c) => c.game)).size)}
       {@render navlink('favorites', 'Favorites', clips.filter((c) => c.fav).length)}
@@ -215,6 +219,8 @@
       {#key open.path}<Clip clip={open} onclose={() => (open = null)} onsaved={loadClips} />{/key}
     {:else if libraryPages.includes(page)}
       {#key page + gameFilter}<Library view={page} initialGame={page === 'library' ? gameFilter : ''} {clips} {loaded} {status} {saveKey} onrenamed={loadClips} onopen={(c) => (open = c)} />{/key}
+    {:else if page === 'orbit'}
+      <Orbit {clips} onopen={(c) => ((page = 'library'), (open = c))} onlibrary={() => (page = 'library')} />
     {:else if page === 'games'}
       <Games {clips} onshow={showGame} onchanged={loadClips} />
     {:else if page === 'capture'}

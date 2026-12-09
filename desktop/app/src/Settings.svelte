@@ -50,6 +50,26 @@
         </div>
       </section>
       <section class="panel">
+        <h2>Orbit</h2>
+        <div>
+          <div class="row">
+            <div class="what"><span>Animate Orbit</span><small>Slow drift and glow. Off keeps a still Orbit, for low-powered PCs.</small></div>
+            <button class="switch" role="switch" aria-label="Animate Orbit" aria-checked={s.orbit_animate} onclick={() => saveSettings({ orbit_animate: !s.orbit_animate })}></button>
+          </div>
+          <div class="row">
+            <div class="what"><span>Pause on Battery</span><small>Orbit always stops while a game or another app is in front</small></div>
+            <button class="switch" role="switch" aria-label="Pause Orbit on battery" aria-checked={s.orbit_pause_battery} onclick={() => saveSettings({ orbit_pause_battery: !s.orbit_pause_battery })}></button>
+          </div>
+          <label class="row">
+            <span class="what"><span>Open UniClip To</span><small>The first page you see when the window opens</small></span>
+            <select value={s.start_page} onchange={(e) => saveSettings({ start_page: e.currentTarget.value })}>
+              <option value="orbit">Orbit</option>
+              <option value="library">Library</option>
+            </select>
+          </label>
+        </div>
+      </section>
+      <section class="panel">
         <h2>App</h2>
         <div>
           <div class="row">
