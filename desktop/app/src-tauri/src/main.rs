@@ -654,8 +654,9 @@ fn close_toast(app: AppHandle) {
 }
 
 /// A choice in the tray menu. Switches keep the menu open; everything else closes it.
+/// Async so it runs off the main thread: Open UniClip may have to build the main window.
 #[tauri::command]
-fn tray_action(app: AppHandle, action: String) {
+async fn tray_action(app: AppHandle, action: String) {
     match action.as_str() {
         "pause" | "desktop_clipping" => return run_action(&app, &action),
         "quit" => {
@@ -979,8 +980,15 @@ fn main() {
                 .tooltip("UniClip")
                 .on_tray_icon_event(|tray, event| {
                     match event {
-                        TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => open_window(tray.app_handle()),
-                        TrayIconEvent::Click { button: MouseButton::Right, button_state: MouseButtonState::Up, position, .. } => tray_menu::show(tray.app_handle(), position),
+                        TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => {
+                            let app = tray.app_handle().clone();
+                            std::thread::spawn(move || open_window(&app));
+                        }
+                        TrayIconEvent::Click { button: MouseButton::Right, button_state: MouseButtonState::Up, position, .. } => {
+                            // Building a webview inside a tray event handler deadlocks on Windows (wry#583).
+                            let app = tray.app_handle().clone();
+                            std::thread::spawn(move || tray_menu::show(&app, position));
+                        }
                         _ => {}
                     }
                 })
