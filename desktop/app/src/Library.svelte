@@ -267,7 +267,7 @@
             {#if playing === clip.path}
               <button class="mute" onclick={toggleMute} aria-label={hoverSound.muted ? 'Turn sound on' : 'Mute'} title="Scroll over the clip to change the volume">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d={hoverSound.muted ? 'M16 9l5 6M21 9l-5 6' : 'M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12'} /></svg>
-                {#if !hoverSound.muted}<span>{Math.round(hoverSound.volume * 100)}%</span>{/if}
+                <span class="level" class:show={hoverSound.level && !hoverSound.muted}>{Math.round(hoverSound.volume * 100)}%</span>
               </button>
             {/if}
             {#if clip.duration}<span class="dur">{formatDuration(clip.duration)}</span>{/if}
@@ -475,6 +475,19 @@
   }
   .card:hover .thumb {
     box-shadow: 0 0 0 1px rgba(255, 201, 163, 0.35), 0 14px 34px rgba(196, 127, 160, 0.28);
+  }
+  .mute .level {
+    max-width: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition:
+      opacity 0.6s ease,
+      max-width 0.6s ease;
+  }
+  .mute .level.show {
+    max-width: 40px;
+    opacity: 1;
+    transition: none;
   }
   .hover-video {
     position: absolute;
