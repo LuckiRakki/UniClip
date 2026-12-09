@@ -59,16 +59,46 @@ pub struct Config {
 pub enum Event {
     Saved(PathBuf),
     SaveFailed(String),
+    Screenshot(PathBuf),
+    ScreenshotFailed(String),
     /// Disk mode dropped a segment because the drive fell behind.
     DriveBehind,
     /// Capture stopped by itself (error), not by [`Engine::stop`].
     Failed(String),
 }
 
+/// Copies `tex` (BGRA) to CPU memory through a staging texture made on first use.
+/// Returns the row stride in bytes and the pixels.
+fn read_back(device: &ID3D11Device, d3d: &ID3D11DeviceContext, tex: &ID3D11Texture2D, staging: &mut Option<ID3D11Texture2D>) -> Result<(usize, Vec<u8>), String> {
+    unsafe {
+        let mut desc = D3D11_TEXTURE2D_DESC::default();
+        tex.GetDesc(&mut desc);
+        if staging.is_none() {
+            let mut sd = desc;
+            sd.Usage = D3D11_USAGE_STAGING;
+            sd.BindFlags = 0;
+            sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
+            sd.MiscFlags = 0;
+            let mut t = None;
+            device.CreateTexture2D(&sd, None, Some(&mut t)).map_err(|e| e.to_string())?;
+            *staging = t;
+        }
+        let st = staging.as_ref().unwrap();
+        d3d.CopyResource(st, tex);
+        let mut m = D3D11_MAPPED_SUBRESOURCE::default();
+        d3d.Map(st, 0, D3D11_MAP_READ, 0, Some(&mut m)).map_err(|e| format!("map screenshot: {e}"))?;
+        let stride = m.RowPitch as usize;
+        let pixels = std::slice::from_raw_parts(m.pData as *const u8, stride * desc.Height as usize).to_vec();
+        d3d.Unmap(st, 0);
+        Ok((stride, pixels))
+    }
+}
+
 pub type OnEvent = Arc<dyn Fn(Event) + Send + Sync>;
 
 pub struct Engine {
     save: Arc<AtomicBool>,
+    shot: Arc<AtomicBool>,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
     pub description: String,
@@ -78,13 +108,14 @@ impl Engine {
     /// Starts capturing. Returns once capture and the encoder are running, or with the setup error.
     pub fn start(cfg: Config, on_event: OnEvent) -> Result<Engine, String> {
         let save = Arc::new(AtomicBool::new(false));
+        let shot = Arc::new(AtomicBool::new(false));
         let stop = Arc::new(AtomicBool::new(false));
         let (ready_tx, ready_rx) = sync_channel::<Result<String, String>>(1);
-        let (s, st) = (save.clone(), stop.clone());
+        let (s, sh, st) = (save.clone(), shot.clone(), stop.clone());
         let thread = std::thread::Builder::new()
             .name("uniclip-capture".into())
             .spawn(move || {
-                if let Err(e) = run(cfg, s, st, &ready_tx, on_event.clone()) {
+                if let Err(e) = run(cfg, s, sh, st, &ready_tx, on_event.clone()) {
                     // Before ready this reaches start(); after it, the app hears about it as an event.
                     if ready_tx.try_send(Err(e.clone())).is_err() {
                         on_event(Event::Failed(e));
@@ -93,7 +124,7 @@ impl Engine {
             })
             .map_err(|e| e.to_string())?;
         match ready_rx.recv() {
-            Ok(Ok(description)) => Ok(Engine { save, stop, thread: Some(thread), description }),
+            Ok(Ok(description)) => Ok(Engine { save, shot, stop, thread: Some(thread), description }),
             Ok(Err(e)) => {
                 let _ = thread.join();
                 Err(e)
@@ -105,6 +136,11 @@ impl Engine {
     /// Saves the last `clip_secs` to an MP4; the result arrives as [`Event::Saved`].
     pub fn save_clip(&self) {
         self.save.store(true, Ordering::Relaxed);
+    }
+
+    /// Saves the newest frame as a full-size PNG next to the clips; the result arrives as [`Event::Screenshot`].
+    pub fn screenshot(&self) {
+        self.shot.store(true, Ordering::Relaxed);
     }
 
     /// Stops capture and deletes the segment folder. Blocks until the threads are done.
@@ -126,7 +162,7 @@ impl Drop for Engine {
     }
 }
 
-fn run(cfg: Config, save: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::sync::mpsc::SyncSender<Result<String, String>>, on_event: OnEvent) -> Result<(), String> {
+fn run(cfg: Config, save: Arc<AtomicBool>, shot: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::sync::mpsc::SyncSender<Result<String, String>>, on_event: OnEvent) -> Result<(), String> {
     let (device, d3d) = capture::create_device().map_err(|e| format!("D3D11 device: {e}"))?;
     let (item, name) = match &cfg.target {
         Target::WindowTitle(t) => capture::item_for_window(t).map_err(|e| e.to_string())?,
@@ -215,6 +251,7 @@ fn run(cfg: Config, save: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::s
     let interval = Duration::from_secs_f64(1.0 / cfg.fps as f64);
     let mut next = Instant::now();
     let mut have_frame = false;
+    let mut staging = None;
     let mut cur = Segment { packets: Vec::new() };
     let mut save_armed = false;
     let mut result = Ok(());
@@ -225,6 +262,23 @@ fn run(cfg: Config, save: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::s
             let bx = D3D11_BOX { left: 0, top: 0, front: 0, right: desc.Width.min(size.Width as u32), bottom: desc.Height.min(size.Height as u32), back: 1 };
             unsafe { d3d.CopySubresourceRegion(&last, 0, 0, 0, 0, &tex, 0, Some(&bx)) };
             have_frame = true;
+        }
+        if have_frame && shot.swap(false, Ordering::Relaxed) {
+            match read_back(&device, &d3d, &last, &mut staging) {
+                Ok((stride, pixels)) => {
+                    let (w, h, dir) = (size.Width as u32, size.Height as u32, cfg.out_dir.clone());
+                    let path = dir.join(format!("{} - {}.png", cfg.name, buffer::timestamp()));
+                    let ev = on_event.clone();
+                    // PNG encoding of a 4K frame takes a moment; keep it off the capture loop.
+                    let _ = std::thread::Builder::new().name("uniclip-screenshot".into()).spawn(move || {
+                        match std::fs::create_dir_all(&dir).map_err(|e| e.to_string()).and_then(|_| thumb::bgra_png(w, h, stride, &pixels, &path)) {
+                            Ok(()) => ev(Event::Screenshot(path)),
+                            Err(e) => ev(Event::ScreenshotFailed(e)),
+                        }
+                    });
+                }
+                Err(e) => on_event(Event::ScreenshotFailed(e)),
+            }
         }
         if have_frame {
             // A save closes the current segment with a forced keyframe, so the clip ends now, not up to 2 s ago.

@@ -44,17 +44,18 @@ pub struct Hotkeys {
     pub pause: String,
     pub desktop_clipping: String,
     pub mute_mic: String,
+    pub screenshot: String,
 }
 
 impl Default for Hotkeys {
     fn default() -> Self {
         // Defaults from the UX spec; pause and desktop clipping start unbound.
-        Self { save_clip: "alt+F10".into(), open_app: "alt+KeyU".into(), pause: String::new(), desktop_clipping: String::new(), mute_mic: String::new() }
+        Self { save_clip: "alt+F10".into(), open_app: "alt+KeyU".into(), pause: String::new(), desktop_clipping: String::new(), mute_mic: String::new(), screenshot: String::new() }
     }
 }
 
 impl Hotkeys {
-    pub const ACTIONS: [&'static str; 5] = ["save_clip", "open_app", "pause", "desktop_clipping", "mute_mic"];
+    pub const ACTIONS: [&'static str; 6] = ["save_clip", "screenshot", "open_app", "pause", "desktop_clipping", "mute_mic"];
 
     pub fn get(&self, action: &str) -> Option<&String> {
         match action {
@@ -63,6 +64,7 @@ impl Hotkeys {
             "pause" => Some(&self.pause),
             "desktop_clipping" => Some(&self.desktop_clipping),
             "mute_mic" => Some(&self.mute_mic),
+            "screenshot" => Some(&self.screenshot),
             _ => None,
         }
     }
@@ -74,6 +76,7 @@ impl Hotkeys {
             "pause" => &mut self.pause,
             "desktop_clipping" => &mut self.desktop_clipping,
             "mute_mic" => &mut self.mute_mic,
+            "screenshot" => &mut self.screenshot,
             _ => return Err(format!("unknown action {action}")),
         };
         *slot = combo;

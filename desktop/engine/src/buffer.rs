@@ -217,7 +217,7 @@ fn read_segment(path: &Path) -> std::io::Result<Segment> {
     Ok(Segment { packets })
 }
 
-fn timestamp() -> String {
+pub(crate) fn timestamp() -> String {
     let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
     format!("{:04}-{:02}-{:02} {:02}-{:02}-{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)
 }

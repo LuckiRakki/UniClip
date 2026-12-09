@@ -5,6 +5,7 @@
 
   const names = {
     save_clip: ['Save clip', 'Saves the last part of the replay buffer.'],
+    screenshot: ['Screenshot', 'Full-size PNG of what UniClip is capturing.'],
     open_app: ['Open UniClip', 'Opens this window from anywhere.'],
     pause: ['Pause or resume buffer', 'Stops capture until you press it again.'],
     desktop_clipping: ['Desktop clipping on or off', 'Records the desktop when no game is running.'],
@@ -85,7 +86,7 @@
       </div>
     {/each}
   </div>
-  <span class="hint">Screenshot, recording and marker hotkeys arrive with those features.</span>
+  <span class="hint">Recording and marker hotkeys arrive with those features.</span>
 </section>
 
 <style>

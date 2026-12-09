@@ -66,20 +66,51 @@ pub fn thumbnail(video: &Path, out: &Path) -> Result<f64, String> {
         chk(ff::av_frame_get_buffer(t.rgb, 0), "frame buffer")?;
         ff::sws_scale(t.sws, f.data.as_ptr() as _, f.linesize.as_ptr(), 0, f.height, (*t.rgb).data.as_ptr(), (*t.rgb).linesize.as_ptr());
 
+        write_png(&mut t, THUMB_W, THUMB_H, out)?;
+        Ok(duration)
+    }
+}
+
+/// Encodes `t.rgb` (RGB24, `w`x`h`) as a PNG at `out`.
+unsafe fn write_png(t: &mut Thumb, w: i32, h: i32, out: &Path) -> Result<(), String> {
+    unsafe {
         let png = ff::avcodec_find_encoder(ff::AVCodecID::AV_CODEC_ID_PNG);
         t.enc = ff::avcodec_alloc_context3(png);
-        (*t.enc).width = THUMB_W;
-        (*t.enc).height = THUMB_H;
+        (*t.enc).width = w;
+        (*t.enc).height = h;
         (*t.enc).pix_fmt = ff::AVPixelFormat::AV_PIX_FMT_RGB24;
         (*t.enc).time_base = ff::AVRational { num: 1, den: 1 };
         chk(ff::avcodec_open2(t.enc, png, null_mut()), "open png encoder")?;
         chk(ff::avcodec_send_frame(t.enc, t.rgb), "encode png")?;
         chk(ff::avcodec_receive_packet(t.enc, t.pkt), "encode png")?;
         let data = std::slice::from_raw_parts((*t.pkt).data, (*t.pkt).size as usize);
-        // Write then rename, so a half-written thumbnail is never picked up.
+        // Write then rename, so a half-written file is never picked up.
         let tmp = out.with_extension("tmp");
-        std::fs::write(&tmp, data).and_then(|_| std::fs::rename(&tmp, out)).map_err(|e| e.to_string())?;
-        Ok(duration)
+        std::fs::write(&tmp, data).and_then(|_| std::fs::rename(&tmp, out)).map_err(|e| e.to_string())
+    }
+}
+
+/// Saves a BGRA image (rows `stride` bytes apart) as a full-size PNG; alpha is dropped,
+/// since games often leave garbage in it.
+pub fn bgra_png(width: u32, height: u32, stride: usize, pixels: &[u8], out: &Path) -> Result<(), String> {
+    let (w, h) = (width as i32, height as i32);
+    if pixels.len() < stride * height as usize {
+        return Err("screenshot buffer too small".into());
+    }
+    let mut t = Thumb { ic: null_mut(), dec: null_mut(), enc: null_mut(), sws: null_mut(), frame: null_mut(), rgb: ff_frame(), pkt: unsafe { ff::av_packet_alloc() } };
+    unsafe {
+        t.sws = ff::sws_getContext(w, h, ff::AVPixelFormat::AV_PIX_FMT_BGRA, w, h, ff::AVPixelFormat::AV_PIX_FMT_RGB24, ff::SwsFlags::SWS_POINT as i32, null_mut(), null_mut(), null());
+        if t.sws.is_null() {
+            return Err("scaler setup failed".into());
+        }
+        (*t.rgb).format = ff::AVPixelFormat::AV_PIX_FMT_RGB24 as i32;
+        (*t.rgb).width = w;
+        (*t.rgb).height = h;
+        chk(ff::av_frame_get_buffer(t.rgb, 0), "frame buffer")?;
+        let src = [pixels.as_ptr(), null(), null(), null()];
+        let src_stride = [stride as i32, 0, 0, 0];
+        ff::sws_scale(t.sws, src.as_ptr(), src_stride.as_ptr(), 0, h, (*t.rgb).data.as_ptr(), (*t.rgb).linesize.as_ptr());
+        write_png(&mut t, w, h, out)
     }
 }
 
@@ -120,6 +151,20 @@ impl Drop for Thumb {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn png_from_bgra() {
+        let dir = std::env::temp_dir().join("uniclip-shot-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("shot.png");
+        // 4x2 image, rows padded to 20 bytes like a mapped GPU texture.
+        let px: Vec<u8> = (0..40).map(|i| i as u8).collect();
+        super::bgra_png(4, 2, 20, &px, &out).unwrap();
+        let bytes = std::fs::read(&out).unwrap();
+        assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+        assert_eq!(u32::from_be_bytes(bytes[16..20].try_into().unwrap()), 4);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn thumbnail_of_test_video() {
         let dir = std::env::temp_dir().join("uniclip-thumb-test");
