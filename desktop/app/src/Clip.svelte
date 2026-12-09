@@ -121,11 +121,16 @@
     end = Math.max(start + 0.1, Math.min(e, duration));
     if (video) video.currentTime = start;
   }
-  const presets = [
+  // Markers dropped with the hotkey while this clip was in the buffer, in seconds.
+  const markers = $derived((clip.markers ?? []).filter((m) => m <= (duration || Infinity)));
+  // The marker nearest the playhead: Around Marker trims 10 s before it to 5 s after.
+  const nearest = () => markers.reduce((a, m) => (Math.abs(m - time) < Math.abs(a - time) ? m : a), markers[0]);
+  const presets = $derived([
     ['Last 15 s', () => setRange(duration - 15, duration)],
     ['Last 30 s', () => setRange(duration - 30, duration)],
+    ...(markers.length ? [['Around Marker', () => setRange(nearest() - 10, nearest() + 5)]] : []),
     ['Whole Clip', () => setRange(0, duration)],
-  ];
+  ]);
 
   function toggle() {
     if (!video) return;
@@ -239,6 +244,9 @@
       <div class="player">
         <!-- svelte-ignore a11y_media_has_caption -->
         <video bind:this={video} {src} preload="metadata" ontimeupdate={ontime} onplay={() => (playing = true)} onpause={() => (playing = false)} onclick={toggle} playbackRate={speed}></video>
+        {#if markers.length && !playing}
+          <span class="callout">{markers.length === 1 ? `Marker at ${formatDuration(markers[0])}` : `${markers.length} markers`}</span>
+        {/if}
         {#if !playing}
           <button class="play" onclick={toggle} aria-label="Play">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
@@ -278,6 +286,9 @@
             <button class="handle in" aria-label="Trim start" onpointerdown={(e) => (e.stopPropagation(), drag(e, 'in'))}></button>
             <button class="handle out" aria-label="Trim end" onpointerdown={(e) => (e.stopPropagation(), drag(e, 'out'))}></button>
           </div>
+          {#each markers as m, i (i)}
+            <button class="marker" style:left={pct(m)} aria-label="Marker at {formatDuration(m)}" title="Marker at {formatDuration(m)}" onpointerdown={(e) => e.stopPropagation()} onclick={() => video && (video.currentTime = m)}></button>
+          {/each}
           <div class="playhead" style:left={pct(time)}></div>
         </div>
         <div class="ticks">{#each ticks as t (t)}<span>{formatDuration(t)}</span>{/each}</div>
@@ -559,6 +570,27 @@
   }
   .handle.out {
     right: -3px;
+  }
+  .marker {
+    position: absolute;
+    top: 4px;
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--indigo);
+    border: 2px solid #fff;
+    z-index: 2;
+  }
+  .callout {
+    position: absolute;
+    left: 14px;
+    bottom: 14px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: rgba(5, 7, 13, 0.75);
+    font-size: 13px;
   }
   .playhead {
     position: absolute;

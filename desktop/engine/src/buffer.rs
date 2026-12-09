@@ -69,6 +69,8 @@ pub enum Msg {
     Segment(Segment),
     /// Save the last `clip_secs` to an MP4.
     Save,
+    /// Start (true) or stop a full recording: every segment from now on goes straight to its own MP4.
+    Record(bool),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -105,10 +107,18 @@ impl Buffer {
         let keep_frames = (self.clip_secs * self.info.fps) as usize;
         let (mut seq, mut written) = (0u64, 0u64);
         let mut last_stats = Instant::now();
+        let mut recording: Option<(Mp4, PathBuf)> = None;
 
         for msg in rx {
             match msg {
                 Msg::Segment(seg) => {
+                    if let Some((mux, path)) = &mut recording
+                        && let Err(e) = mux.write(&seg)
+                    {
+                        let path = path.clone();
+                        recording = None;
+                        (self.on_event)(crate::Event::SaveFailed(format!("recording stopped: {e}; kept {}", path.display())));
+                    }
                     let frames = seg.video_frames();
                     let item = match self.mode {
                         Mode::Ram => Held::Ram(seg),
@@ -136,6 +146,19 @@ impl Buffer {
                         }
                     }
                 }
+                Msg::Record(true) if recording.is_none() => {
+                    let path = self.out_dir.join(format!("{} - {} (Recording).mp4", self.name, timestamp()));
+                    match Mp4::create(&path, &self.info) {
+                        Ok(m) => recording = Some((m, path)),
+                        Err(e) => (self.on_event)(crate::Event::SaveFailed(format!("recording: {e}"))),
+                    }
+                }
+                Msg::Record(false) => {
+                    if let Some((m, path)) = recording.take() {
+                        Self::finish_recording(m, path, &self.on_event);
+                    }
+                }
+                Msg::Record(true) => {}
                 Msg::Save => {
                     let t = Instant::now();
                     let path = self.out_dir.join(format!("{} - {}.mp4", self.name, timestamp()));
@@ -165,7 +188,18 @@ impl Buffer {
                 );
             }
         }
+        // The engine stopped (game closed, settings changed): keep what was recorded.
+        if let Some((m, path)) = recording.take() {
+            Self::finish_recording(m, path, &self.on_event);
+        }
         let _ = fs::remove_dir_all(&self.seg_dir);
+    }
+
+    fn finish_recording(m: Mp4, path: PathBuf, on_event: &crate::OnEvent) {
+        match m.finish() {
+            Ok(()) => on_event(crate::Event::Saved(path)),
+            Err(e) => on_event(crate::Event::SaveFailed(format!("recording: {e}"))),
+        }
     }
 
     fn save(&self, held: &VecDeque<(Held, usize)>, path: &Path) -> Result<(), String> {

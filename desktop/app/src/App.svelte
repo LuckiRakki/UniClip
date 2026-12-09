@@ -70,6 +70,20 @@
     };
   });
 
+  // Ticks once a second while a recording runs, for its timer.
+  let now = $state(Date.now() / 1000);
+  $effect(() => {
+    if (!status?.recording) return;
+    const t = setInterval(() => (now = Date.now() / 1000), 1000);
+    return () => clearInterval(t);
+  });
+  let recTime = $derived.by(() => {
+    const s = Math.max(0, Math.round(now - (status?.recording_since ?? now)));
+    const h = Math.floor(s / 3600);
+    const mm = String(Math.floor((s % 3600) / 60)).padStart(h ? 2 : 1, '0');
+    return `${h ? h + ':' : ''}${mm}:${String(s % 60).padStart(2, '0')}`;
+  });
+
   let kept = $derived.by(() => {
     const secs = settings.value?.clip_secs ?? 0;
     return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
@@ -115,8 +129,15 @@
         <span class="line"><span class="dot" aria-hidden="true"></span>{status.running ? 'Clipping' : status.paused ? 'Paused' : 'Waiting For a Game'}</span>
         <span class="muted">{status.running ? `Last ${kept} Kept · ${status.source}` : status.paused ? 'Resume From the Tray' : 'Starts When a Game Opens'}</span>
         {#if status.mic_muted}<span class="muted">Mic Muted in Clips</span>{/if}
+        {#if status.private}<span class="muted">Private App in Front: Recording Black</span>{/if}
         {#if status.running}
           <button class="save" onclick={() => invoke('save_clip')}>Save Clip {#if saveKey}<kbd>{saveKey}</kbd>{/if}</button>
+        {/if}
+        {#if status.recording}
+          <span class="rec-line"><span class="rec-dot" aria-hidden="true"></span>Recording {recTime}</span>
+        {/if}
+        {#if status.running || status.recording}
+          <button class="save" onclick={() => invoke('toggle_recording')}>{status.recording ? 'Stop Recording' : 'Start Recording'}</button>
         {/if}
       </div>
     {/if}
@@ -290,6 +311,31 @@
     font-size: 12px;
     color: var(--text-dim);
     padding: 0 10px 6px;
+  }
+  .rec-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #f3a3a3;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .rec-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #e5484d;
+    animation: rec 1.2s ease-in-out infinite;
+  }
+  @keyframes rec {
+    50% {
+      opacity: 0.35;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rec-dot {
+      animation: none;
+    }
   }
   .navlink,
   .gamelink {

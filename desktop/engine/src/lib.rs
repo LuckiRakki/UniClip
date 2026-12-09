@@ -40,6 +40,8 @@ pub enum Target {
 #[derive(Clone, Debug)]
 pub struct Config {
     pub target: Target,
+    /// Start with a full recording running (it continues in a new file after a restart).
+    pub record: bool,
     pub mode: Mode,
     pub clip_secs: u32,
     pub fps: u32,
@@ -107,6 +109,8 @@ pub type OnEvent = Arc<dyn Fn(Event) + Send + Sync>;
 pub struct Engine {
     save: Arc<AtomicBool>,
     shot: Arc<AtomicBool>,
+    rec: Arc<AtomicBool>,
+    blank: Arc<AtomicBool>,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
     pub description: String,
@@ -117,13 +121,15 @@ impl Engine {
     pub fn start(cfg: Config, on_event: OnEvent) -> Result<Engine, String> {
         let save = Arc::new(AtomicBool::new(false));
         let shot = Arc::new(AtomicBool::new(false));
+        let rec = Arc::new(AtomicBool::new(cfg.record));
+        let blank = Arc::new(AtomicBool::new(false));
         let stop = Arc::new(AtomicBool::new(false));
         let (ready_tx, ready_rx) = sync_channel::<Result<String, String>>(1);
-        let (s, sh, st) = (save.clone(), shot.clone(), stop.clone());
+        let (s, sh, st, r, b) = (save.clone(), shot.clone(), stop.clone(), rec.clone(), blank.clone());
         let thread = std::thread::Builder::new()
             .name("uniclip-capture".into())
             .spawn(move || {
-                if let Err(e) = run(cfg, s, sh, st, &ready_tx, on_event.clone()) {
+                if let Err(e) = run(cfg, s, sh, r, b, st, &ready_tx, on_event.clone()) {
                     // Before ready this reaches start(); after it, the app hears about it as an event.
                     if ready_tx.try_send(Err(e.clone())).is_err() {
                         on_event(Event::Failed(e));
@@ -132,7 +138,7 @@ impl Engine {
             })
             .map_err(|e| e.to_string())?;
         match ready_rx.recv() {
-            Ok(Ok(description)) => Ok(Engine { save, shot, stop, thread: Some(thread), description }),
+            Ok(Ok(description)) => Ok(Engine { save, shot, rec, blank, stop, thread: Some(thread), description }),
             Ok(Err(e)) => {
                 let _ = thread.join();
                 Err(e)
@@ -144,6 +150,19 @@ impl Engine {
     /// Saves the last `clip_secs` to an MP4; the result arrives as [`Event::Saved`].
     pub fn save_clip(&self) {
         self.save.store(true, Ordering::Relaxed);
+    }
+
+    /// Starts or stops a full recording, written straight to disk next to the clips; it starts on
+    /// the next keyframe (up to a segment early) and arrives as [`Event::Saved`] when it stops,
+    /// including when the engine stops.
+    pub fn set_recording(&self, on: bool) {
+        self.rec.store(on, Ordering::Relaxed);
+    }
+
+    /// Records black frames instead of the screen while `on` (a private app is in front).
+    /// Audio keeps recording.
+    pub fn set_private(&self, on: bool) {
+        self.blank.store(on, Ordering::Relaxed);
     }
 
     /// Saves the newest frame as a full-size PNG next to the clips; the result arrives as [`Event::Screenshot`].
@@ -170,7 +189,8 @@ impl Drop for Engine {
     }
 }
 
-fn run(cfg: Config, save: Arc<AtomicBool>, shot: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::sync::mpsc::SyncSender<Result<String, String>>, on_event: OnEvent) -> Result<(), String> {
+#[allow(clippy::too_many_arguments)]
+fn run(cfg: Config, save: Arc<AtomicBool>, shot: Arc<AtomicBool>, rec: Arc<AtomicBool>, blank: Arc<AtomicBool>, stop: Arc<AtomicBool>, ready: &std::sync::mpsc::SyncSender<Result<String, String>>, on_event: OnEvent) -> Result<(), String> {
     let (device, d3d) = capture::create_device().map_err(|e| format!("D3D11 device: {e}"))?;
     let (item, name) = match &cfg.target {
         Target::WindowTitle(t) => capture::item_for_window(t).map_err(|e| e.to_string())?,
@@ -278,9 +298,23 @@ fn run(cfg: Config, save: Arc<AtomicBool>, shot: Arc<AtomicBool>, stop: Arc<Atom
     let mut staging = None;
     let mut cur = Segment { packets: Vec::new() };
     let mut save_armed = false;
+    let mut blanked = false;
+    let mut recording = false;
     let mut result = Ok(());
     while !stop.load(Ordering::Relaxed) {
-        if let Some((_frame, tex)) = cap.next_frame() {
+        let private = blank.load(Ordering::Relaxed);
+        if private && !blanked {
+            // Black from now on, until the private app leaves the foreground.
+            let black = vec![0u8; size.Width as usize * size.Height as usize * 4];
+            unsafe { d3d.UpdateSubresource(&last, 0, None, black.as_ptr() as _, size.Width as u32 * 4, 0) };
+            blanked = true;
+            have_frame = true;
+        }
+        let frame = cap.next_frame();
+        if private {
+            // frames are dropped unseen
+        } else if let Some((_frame, tex)) = frame {
+            blanked = false;
             let mut desc = D3D11_TEXTURE2D_DESC::default();
             unsafe { tex.GetDesc(&mut desc) };
             let bx = D3D11_BOX { left: 0, top: 0, front: 0, right: desc.Width.min(size.Width as u32), bottom: desc.Height.min(size.Height as u32), back: 1 };
@@ -306,8 +340,11 @@ fn run(cfg: Config, save: Arc<AtomicBool>, shot: Arc<AtomicBool>, stop: Arc<Atom
         }
         if have_frame {
             // A save closes the current segment with a forced keyframe, so the clip ends now, not up to 2 s ago.
-            let force = save.swap(false, Ordering::Relaxed);
-            save_armed |= force;
+            let want_rec = rec.load(Ordering::Relaxed);
+            // Starting or stopping a recording also cuts the segment right here.
+            let save_now = save.swap(false, Ordering::Relaxed);
+            let force = save_now || want_rec != recording;
+            save_armed |= save_now;
             cur.packets.extend(arx.try_iter().map(|mut p| {
                 p.stream = remap(p.stream);
                 p
@@ -316,6 +353,11 @@ fn run(cfg: Config, save: Arc<AtomicBool>, shot: Arc<AtomicBool>, stop: Arc<Atom
             let r = enc.encode(&last, pts, force, &mut |p| {
                 if p.key && !cur.packets.is_empty() {
                     let seg = std::mem::replace(&mut cur, Segment { packets: Vec::new() });
+                    // A recording starts with the segment that just ended and stops after it.
+                    if want_rec && !recording {
+                        recording = true;
+                        let _ = tx.send(Msg::Record(true));
+                    }
                     match tx.try_send(Msg::Segment(seg)) {
                         Ok(()) => {}
                         Err(TrySendError::Full(_)) => {
@@ -327,6 +369,10 @@ fn run(cfg: Config, save: Arc<AtomicBool>, shot: Arc<AtomicBool>, stop: Arc<Atom
                     if save_armed {
                         save_armed = false;
                         let _ = tx.send(Msg::Save);
+                    }
+                    if !want_rec && recording {
+                        recording = false;
+                        let _ = tx.send(Msg::Record(false));
                     }
                 }
                 cur.packets.push(p);

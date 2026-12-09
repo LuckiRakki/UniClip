@@ -62,6 +62,23 @@ pub fn play_mic(muted: bool) {
     }
 }
 
+/// One short high tick for a marker.
+pub fn play_marker() {
+    static WAV: OnceLock<Vec<u8>> = OnceLock::new();
+    play(WAV.get_or_init(|| chime(&[(1320.0, 0.07)])));
+}
+
+/// Two low notes to start a recording, one to stop it.
+pub fn play_record(on: bool) {
+    static START: OnceLock<Vec<u8>> = OnceLock::new();
+    static STOP: OnceLock<Vec<u8>> = OnceLock::new();
+    if on {
+        play(START.get_or_init(|| chime(&[(440.0, 0.08), (440.0, 0.12)])));
+    } else {
+        play(STOP.get_or_init(|| chime(&[(330.0, 0.16)])));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

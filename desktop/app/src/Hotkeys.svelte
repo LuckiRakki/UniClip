@@ -6,6 +6,8 @@
   const names = {
     save_clip: ['Save Clip', 'Saves the last part of the replay buffer.'],
     screenshot: ['Screenshot', 'Full-size PNG of what UniClip is capturing.'],
+    record: ['Start or Stop Recording', 'Records everything until you press it again, straight to disk.'],
+    marker: ['Drop a Marker', 'Marks this moment. Saved clips show it on the trim timeline.'],
     open_app: ['Open UniClip', 'Opens this window from anywhere.'],
     pause: ['Pause or Resume Buffer', 'Stops capture until you press it again.'],
     desktop_clipping: ['Desktop Clipping On or Off', 'Records the desktop when no game is running.'],
