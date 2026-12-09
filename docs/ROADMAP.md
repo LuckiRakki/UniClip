@@ -266,6 +266,7 @@ Rough sizes assume one developer working part-time. Treat them as relative effor
 - Medal import, part 2 (best effort, read-only): bring over titles and favorites from Medal's local library database if its undocumented format can be read cleanly. If not, skip it.
 - Clip-saved toast with the ring-arrow animation and Open and Compress buttons. It must not draw over a running game: while a fullscreen or focused game is running, use a Windows notification instead, and show the animated toast only when no game is in front.
 - Theme picker: Midnight (default), Galaxy, Light.
+- **Custom tray menu** (Tray menu board): replaces the plain Windows tray menu with UniClip's own dark popup. A header with the icon and buffer status ("Buffer running · games only"), Save clip and Screenshot with their hotkeys, Pause buffer and Desktop clipping as switches, then Open UniClip and Quit. It follows the theme. It must stay light: drawn natively or in a small window that is created only while the menu is open, so tray-only idle RAM stays under the 200 MB goal.
 - Scrubbing hover previews on clip cards and the timeline, using a sprite strip of small frames made when the clip is saved.
 - Game-tinted viewer backgrounds, using a tint color picked from the clip and stored when it's saved.
 - Weekly stats strip in the library (clips saved, time captured, top game).

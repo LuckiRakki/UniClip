@@ -5,6 +5,7 @@
 mod audio;
 mod buffer;
 mod capture;
+pub mod edit;
 mod encode;
 mod thumb;
 

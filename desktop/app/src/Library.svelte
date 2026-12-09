@@ -7,7 +7,7 @@
   import Spinner from './Spinner.svelte';
   import MedalImport from './MedalImport.svelte';
 
-  let { clips, loaded = true, status, saveKey, onrenamed } = $props();
+  let { clips, loaded = true, status, saveKey, onrenamed, onopen } = $props();
 
   let importing = $state(false);
   let renaming = $state(null);
@@ -142,7 +142,7 @@
         <li class="card">
           <div class="thumb">
             {#if clip.thumb}<img src={convertFileSrc(clip.thumb)} alt="" loading="lazy" />{/if}
-            <button class="open" onclick={() => invoke('open_clip', { path: clip.path })} aria-label="Play {clip.title}"></button>
+            <button class="open" onclick={() => (clip.kind === 'clip' && onopen ? onopen(clip) : invoke('open_clip', { path: clip.path }))} aria-label="Open {clip.title}"></button>
             <button class="folder" onclick={() => invoke('show_clip', { path: clip.path })} aria-label="Show {clip.title} in folder" title="Show in Folder">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h7l2 2h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" /></svg>
             </button>
