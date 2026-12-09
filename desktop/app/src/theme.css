@@ -12,10 +12,24 @@
   --accent: #e2b4a6;
   --ok: #86c2b0;
   --warn: #b9a0dc;
-  --primary: linear-gradient(90deg, #c47fa0, #ffc9a3);
-  /* Space Grotesk and Inter when installed; nothing is fetched from the web. */
-  --font-title: "Space Grotesk", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --font-ui: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --primary: linear-gradient(135deg, #c47fa0, #ffc9a3);
+  --field: #0e1220;
+  --field-line: #1f263e;
+  --text-soft: #cacde0;
+  --rose: #c47fa0;
+  --peach: #ffc9a3;
+  --indigo: #7f8de0;
+  /* Faint stars and the rose/indigo glow at the top of each screen (mockups). */
+  --space:
+    radial-gradient(ellipse 55% 220px at 85% 0%, rgba(196, 127, 160, 0.16), transparent 75%),
+    radial-gradient(ellipse 45% 200px at 35% 0%, rgba(127, 141, 224, 0.12), transparent 75%),
+    radial-gradient(1px 1px at 120px 40px, rgba(255, 255, 255, 0.45), transparent),
+    radial-gradient(1px 1px at 520px 90px, rgba(255, 255, 255, 0.3), transparent),
+    radial-gradient(1.5px 1.5px at 860px 30px, rgba(255, 201, 163, 0.5), transparent),
+    radial-gradient(1px 1px at 1040px 120px, rgba(255, 255, 255, 0.35), transparent),
+    #05070d;
+  --font-title: "Space Grotesk Variable", "Space Grotesk", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-ui: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   color-scheme: dark;
 }
 
@@ -28,10 +42,11 @@ html, body {
 
 button {
   font: inherit;
-  color: #1a1020;
+  color: #05070d;
+  font-weight: 600;
   background: var(--primary);
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 8px 16px;
   cursor: pointer;
 }
@@ -82,4 +97,173 @@ select:focus-visible {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Shared pieces from the Capture & hotkeys and Settings mockups. */
+.page {
+  padding: 28px 32px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+.page-head > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+.page-head h1 {
+  margin: 0;
+  font: 600 32px/1.05 var(--font-title);
+  letter-spacing: -0.02em;
+}
+.page-head .sub {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.panel h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.panel .hint {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.field-label {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.options {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+  gap: 6px;
+}
+.options button {
+  min-height: 38px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--text);
+  font-weight: 400;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.options button.tall {
+  min-height: 56px;
+}
+.options button:not(.tall) {
+  color: var(--text-soft);
+}
+.options button:not(.tall)[aria-checked='true'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: #05070d;
+}
+.options button.tall[aria-checked='true'] {
+  border-color: var(--accent);
+  background: rgba(226, 180, 166, 0.1);
+}
+.options b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.options small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.note {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.note b {
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.row + .row {
+  border-top: 1px solid #151b2f;
+}
+.row > .what {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.row .what small {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.switch {
+  flex: none;
+  width: 48px;
+  height: 28px;
+  padding: 3px;
+  border-radius: 14px;
+  border: 0;
+  background: #2f3755;
+  display: flex;
+}
+.switch::after {
+  content: '';
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 180ms ease;
+}
+.switch[aria-checked='true'] {
+  background: var(--accent);
+}
+.switch[aria-checked='true']::after {
+  transform: translateX(20px);
+}
+select {
+  height: 40px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  padding: 0 10px;
+}
+.ghost {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: var(--field);
+  border: 1px solid var(--field-line);
+  color: var(--text);
+}
+.ghost:hover {
+  border-color: var(--line-2);
 }
