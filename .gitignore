@@ -42,3 +42,6 @@ desktop.ini
 
 # Benchmark output
 tools/bench/results/
+
+# FFmpeg DLLs copied by desktop/app/src-tauri/build.rs for the installer
+desktop/app/src-tauri/ffmpeg/
