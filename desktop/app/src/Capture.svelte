@@ -96,6 +96,13 @@
           </div>
           <div class="selects">
             <label class="group">
+              <span class="field-label">Resolution</span>
+              <select value={s.max_height} onchange={(e) => saveSettings({ max_height: +e.currentTarget.value })}>
+                <option value={0}>Native</option>
+                {#each [1440, 1080, 720] as h (h)}<option value={h}>{h}p</option>{/each}
+              </select>
+            </label>
+            <label class="group">
               <span class="field-label">Frame Rate</span>
               <select value={s.fps} onchange={(e) => saveSettings({ fps: +e.currentTarget.value })}>
                 {#each [30, 60, 120] as f (f)}<option value={f}>{f} fps</option>{/each}
@@ -116,7 +123,7 @@
             </select>
           </label>
           </div>
-          <div class="note"><span>Each saved clip of this length, at the game's own resolution</span><b>{clipMb} MB</b></div>
+          <div class="note"><span>Each saved clip of this length{s.max_height ? `, at up to ${s.max_height}p` : `, at the game's own resolution`}</span><b>{clipMb} MB</b></div>
         </section>
 
         <section class="panel">
@@ -266,7 +273,7 @@
   }
   .selects {
     display: grid;
-    grid-template-columns: 1fr 1fr 1.4fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
 </style>

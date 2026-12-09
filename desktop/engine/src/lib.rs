@@ -43,6 +43,8 @@ pub struct Config {
     pub clip_secs: u32,
     pub fps: u32,
     pub mbps: u32,
+    /// Encode at most this many lines (720, 1080, 1440), scaled on the GPU; 0 = the capture's own size.
+    pub max_height: u32,
     pub encoder: String,
     pub out_dir: PathBuf,
     /// Clip file name prefix ("Fortnite", "Desktop").
@@ -180,8 +182,6 @@ fn run(cfg: Config, save: Arc<AtomicBool>, shot: Arc<AtomicBool>, stop: Arc<Atom
         return Err(format!("{name} is {}x{}: minimized or too small to capture", size.Width, size.Height));
     }
     let cap = capture::Capture::start(&device, &item, cfg.fps).map_err(|e| format!("capture: {e}"))?;
-    let mut enc = encode::Encoder::new(&device, &d3d, size.Width as u32, size.Height as u32, cfg.fps, cfg.mbps as i64 * 1_000_000, &cfg.encoder)?;
-
     // Our own copy of the newest frame, re-encoded when the source sends nothing new (static screens).
     let last = unsafe {
         let desc = D3D11_TEXTURE2D_DESC {
@@ -192,12 +192,16 @@ fn run(cfg: Config, save: Arc<AtomicBool>, shot: Arc<AtomicBool>, stop: Arc<Atom
             Format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM,
             SampleDesc: windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
             Usage: D3D11_USAGE_DEFAULT,
+            // The video processor reads it when scaling.
+            BindFlags: (D3D11_BIND_RENDER_TARGET.0 | D3D11_BIND_SHADER_RESOURCE.0) as u32,
             ..Default::default()
         };
         let mut t = None;
         device.CreateTexture2D(&desc, None, Some(&mut t)).map_err(|e| e.to_string())?;
         t.unwrap()
     };
+    let mut enc = encode::Encoder::new(&device, &d3d, &last, cfg.max_height, cfg.fps, cfg.mbps as i64 * 1_000_000, &cfg.encoder)?;
+    let (out_w, out_h) = encode::output_size(size.Width as u32, size.Height as u32, cfg.max_height);
 
     // Every track's timestamps count from here, so audio and video line up.
     let t0 = Instant::now();
@@ -263,7 +267,8 @@ fn run(cfg: Config, save: Arc<AtomicBool>, shot: Arc<AtomicBool>, stop: Arc<Atom
     let d2 = dropped.clone();
     let buf_thread = std::thread::Builder::new().name("uniclip-buffer".into()).spawn(move || buf.run(rx, &d2)).map_err(|e| e.to_string())?;
 
-    let description = format!("{name} at {}x{} {} fps, {} Mbps, {}, {:?} mode, {} s clips, {} audio track(s){audio_note}", size.Width, size.Height, cfg.fps, cfg.mbps, cfg.encoder, cfg.mode, cfg.clip_secs, audio.len());
+    let scaled = if (out_w, out_h) != (size.Width as u32 & !1, size.Height as u32 & !1) { format!(" scaled to {out_w}x{out_h}") } else { String::new() };
+    let description = format!("{name} at {}x{}{scaled} {} fps, {} Mbps, {}, {:?} mode, {} s clips, {} audio track(s){audio_note}", size.Width, size.Height, cfg.fps, cfg.mbps, cfg.encoder, cfg.mode, cfg.clip_secs, audio.len());
     let _ = ready.send(Ok(description));
 
     let interval = Duration::from_secs_f64(1.0 / cfg.fps as f64);

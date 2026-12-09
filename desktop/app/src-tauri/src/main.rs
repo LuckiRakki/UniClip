@@ -184,6 +184,7 @@ fn switch_to(app: &AppHandle, source: Source) {
             clip_secs: settings.clip_secs,
             fps: settings.fps,
             mbps: settings.mbps,
+            max_height: settings.max_height,
             encoder,
             // Clips\<Game>\<Game> - date time.mp4, Clips\Desktop\Desktop - date time.mp4
             out_dir: settings.clips_dir.join(&name),
