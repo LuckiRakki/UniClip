@@ -202,7 +202,7 @@ fn switch_to(app: &AppHandle, source: Source) {
                 if let Source::Game(g) = &source {
                     let same = matches!(&was, Source::Game(o) if o.pid == g.pid);
                     if settings.game_overlay && !same {
-                        overlay::show(app, g.hwnd, &format!("Clipping is on · {}", g.name), &overlay_hint(&settings));
+                        overlay::show(app, g.hwnd, &format!("Clipping Is On · {}", g.name), &overlay_hint(&settings));
                     }
                 }
                 return;
@@ -620,7 +620,7 @@ fn register_hotkeys(app: &AppHandle) {
             eprintln!("could not register {combo}: {e}");
         }
     }
-    let label = if hk.save_clip.is_empty() { "Save clip".to_string() } else { format!("Save clip\t{}", pretty_combo(&hk.save_clip)) };
+    let label = if hk.save_clip.is_empty() { "Save Clip".to_string() } else { format!("Save Clip\t{}", pretty_combo(&hk.save_clip)) };
     let _ = state(app).save_item.set_text(label);
 }
 
@@ -698,10 +698,10 @@ fn main() {
                 let _ = settings.save(&settings_path);
             }
 
-            let save = MenuItemBuilder::with_id("save", "Save clip").build(app)?;
-            let pause = CheckMenuItemBuilder::with_id("pause", "Pause buffer").build(app)?;
-            let desktop = CheckMenuItemBuilder::with_id("desktop", "Desktop clipping").checked(settings.desktop_clipping).build(app)?;
-            let autostart = CheckMenuItemBuilder::with_id("autostart", "Start with Windows")
+            let save = MenuItemBuilder::with_id("save", "Save Clip").build(app)?;
+            let pause = CheckMenuItemBuilder::with_id("pause", "Pause Buffer").build(app)?;
+            let desktop = CheckMenuItemBuilder::with_id("desktop", "Desktop Clipping").checked(settings.desktop_clipping).build(app)?;
+            let autostart = CheckMenuItemBuilder::with_id("autostart", "Start With Windows")
                 .checked(app.autolaunch().is_enabled().unwrap_or(false))
                 .build(app)?;
             let open = MenuItemBuilder::with_id("open", "Open UniClip").build(app)?;

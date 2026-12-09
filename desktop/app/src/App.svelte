@@ -87,11 +87,11 @@
 
     {#if status}
       <div class="status" class:on={status.running} title={status.detail ?? ''}>
-        <span class="line"><span class="dot" aria-hidden="true"></span>{status.running ? 'Clipping' : status.paused ? 'Paused' : 'Waiting for a game'}</span>
-        <span class="muted">{status.running ? `Last ${kept} kept · ${status.source}` : status.paused ? 'Resume from the tray' : 'Starts when a game opens'}</span>
-        {#if status.mic_muted}<span class="muted">Mic muted in clips</span>{/if}
+        <span class="line"><span class="dot" aria-hidden="true"></span>{status.running ? 'Clipping' : status.paused ? 'Paused' : 'Waiting For a Game'}</span>
+        <span class="muted">{status.running ? `Last ${kept} Kept · ${status.source}` : status.paused ? 'Resume From the Tray' : 'Starts When a Game Opens'}</span>
+        {#if status.mic_muted}<span class="muted">Mic Muted in Clips</span>{/if}
         {#if status.running}
-          <button class="save" onclick={() => invoke('save_clip')}>Save clip {#if saveKey}<kbd>{saveKey}</kbd>{/if}</button>
+          <button class="save" onclick={() => invoke('save_clip')}>Save Clip {#if saveKey}<kbd>{saveKey}</kbd>{/if}</button>
         {/if}
       </div>
     {/if}
@@ -114,7 +114,7 @@
 
     <nav class="group" aria-label="Setup">
       <span class="heading">Setup</span>
-      {@render navlink('capture', 'Capture & hotkeys')}
+      {@render navlink('capture', 'Capture & Hotkeys')}
       {@render navlink('settings', 'Settings')}
     </nav>
 
@@ -126,19 +126,19 @@
         </div>
       {/if}
       {#if status?.storage_warning}<span class="warn" role="alert">{status.storage_warning}</span>{/if}
-      <button class="link" onclick={() => invoke('open_clips_folder')}>Open clips folder</button>
+      <button class="link" onclick={() => invoke('open_clips_folder')}>Open Clips Folder</button>
     </footer>
   </aside>
 
   <main>
     {#if settings.value && !settings.value.first_run_done}
-      <Capture {status} onchanged={() => (loadKeys(), loadClips())} title="Welcome to UniClip" sub="Check these defaults. Everything here can be changed later in Capture & hotkeys." />
+      <Capture {status} onchanged={() => (loadKeys(), loadClips())} title="Welcome to UniClip" sub="Check these defaults. Everything here can be changed later in Capture & Hotkeys." />
       {#if medal}
         <div class="setup-medal"><MedalImport found={medal} onimported={loadClips} onclose={() => (medal = null)} /></div>
       {/if}
       <div class="finish">
         <span class="muted">UniClip starts clipping as soon as you open a game.</span>
-        <button onclick={() => saveSettings({ first_run_done: true })}>Start clipping</button>
+        <button onclick={() => saveSettings({ first_run_done: true })}>Start Clipping</button>
       </div>
     {:else if page === 'library'}
       <Library {clips} {status} {saveKey} onrenamed={loadClips} />

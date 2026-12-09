@@ -14,7 +14,7 @@
   const modes = [
     ['copy', 'Copy', 'Safest. Medal keeps its files too.'],
     ['move', 'Move', 'Frees space. Files move into your UniClip folder.'],
-    ['leave', 'Leave in place', 'UniClip indexes them where they are.'],
+    ['leave', 'Leave in Place', 'UniClip indexes them where they are.'],
   ];
   const verbs = { copy: 'Copy', move: 'Move', leave: 'Index' };
 
@@ -46,7 +46,7 @@
 <section class="panel" aria-labelledby="medal-title">
   {#if !progress}
     <div>
-      <h2 id="medal-title">Bring your Medal clips along?</h2>
+      <h2 id="medal-title">Bring Your Medal Clips Along?</h2>
       <span class="hint">
         {found ? 'We found a Medal clips folder on this PC. UniClip can import it so your whole history is in one library.' : 'Pick the folder Medal saves clips to (Medal > Settings > PC Storage).'}
       </span>
@@ -58,10 +58,10 @@
           <span class="path" title={found.dir}>{found.dir}</span>
           <small>{found.count} clips · {found.games} games · {formatSize(found.size)}</small>
         {:else}
-          <span>No Medal folder found</span>
+          <span>No Medal Folder Found</span>
         {/if}
       </div>
-      <button class="ghost" onclick={pick}>{found ? 'Choose another folder' : 'Choose folder'}</button>
+      <button class="ghost" onclick={pick}>{found ? 'Choose Another Folder' : 'Choose Folder'}</button>
     </div>
     {#if found?.count}
       <div class="modes" role="radiogroup" aria-label="How to import">
@@ -78,13 +78,13 @@
     {/if}
     <span class="hint">Game and date come from Medal's folders and file times. Clips that only live in Medal's cloud can't be imported; download them from Medal first.</span>
     <div class="actions">
-      <button class="link" onclick={onclose}>Skip for now</button>
+      <button class="link" onclick={onclose}>Skip for Now</button>
       <span class="grow"></span>
-      <button disabled={!found?.count} onclick={start}>{verbs[mode]} {found?.count ?? 0} clips</button>
+      <button disabled={!found?.count} onclick={start}>{verbs[mode]} {found?.count ?? 0} Clips</button>
     </div>
   {:else}
     <div>
-      <h2 id="medal-title">{finished ? 'Your Medal clips are in' : 'Importing from Medal…'}</h2>
+      <h2 id="medal-title">{finished ? 'Your Medal Clips Are In' : 'Importing From Medal…'}</h2>
       <span class="hint">Runs in the background. You can keep using UniClip.</span>
     </div>
     <div class="between"><span>{finished ? `${progress.imported} clips added, tagged Medal` : `${progress.done} of ${progress.total} clips`}</span><span>{finished ? 100 : pct}%</span></div>
