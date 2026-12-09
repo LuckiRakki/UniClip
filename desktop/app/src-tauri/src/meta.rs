@@ -21,6 +21,19 @@ pub struct ClipMeta {
     /// Seconds into the clip.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub markers: Vec<f64>,
+    /// Times opened in the clip view.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub views: u32,
+    /// When a Discord copy was made, in seconds since 1970.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub shares: Vec<u64>,
+    /// Clip Carousel: 1 pinned, -1 hidden, 0 picked automatically.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub feature: i8,
+}
+
+fn is_zero<T: Default + PartialEq>(v: &T) -> bool {
+    *v == T::default()
 }
 
 impl ClipMeta {
@@ -55,6 +68,7 @@ pub struct Change {
     pub remove_tag: Option<String>,
     pub add_collection: Option<String>,
     pub remove_collection: Option<String>,
+    pub feature: Option<i8>,
 }
 
 impl Meta {
@@ -104,6 +118,9 @@ impl Meta {
             if let Some(col) = &remove_col {
                 m.collections.remove(col);
             }
+            if let Some(f) = c.feature {
+                m.feature = f.clamp(-1, 1);
+            }
         }
         d.clips.retain(|_, m| !m.is_empty());
         self.save(&d)
@@ -113,6 +130,17 @@ impl Meta {
         let mut d = self.data.lock().unwrap();
         d.clips.entry(key(p)).or_default().markers.push(at);
         self.save(&d)
+    }
+
+    /// Counts a view, or a share (a Discord copy) at `now`.
+    pub fn count(&self, p: &Path, share: Option<u64>) {
+        let mut d = self.data.lock().unwrap();
+        let m = d.clips.entry(key(p)).or_default();
+        match share {
+            Some(t) => m.shares.push(t),
+            None => m.views += 1,
+        }
+        let _ = self.save(&d);
     }
 
     pub fn new_collection(&self, name: &str) -> Result<(), String> {

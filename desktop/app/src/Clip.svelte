@@ -43,6 +43,12 @@
       error = String(e);
     }
   }
+  // Clip Carousel: 1 pinned, -1 hidden, 0 automatic.
+  let feature = $state(clip.feature ?? 0);
+  function setFeature(e) {
+    feature = +e.currentTarget.value;
+    change({ feature });
+  }
   function toggleFav() {
     fav = !fav;
     change({ fav });
@@ -75,6 +81,7 @@
   const outLength = $derived(length / speed);
 
   onMount(() => {
+    invoke('clip_viewed', { path: clip.path }).catch(() => {});
     invoke('list_collections').then((c) => (collections = c));
     invoke('clip_info', { path: clip.path })
       .then((i) => {
@@ -382,6 +389,14 @@
               <option value="">{inCollections.length ? '+' : 'Add…'}</option>
               {#each collections.filter((c) => !inCollections.includes(c)) as c (c)}<option value={c}>{c}</option>{/each}
               <option value="+">New Collection…</option>
+            </select>
+          </dd>
+          <dt>Carousel</dt>
+          <dd>
+            <select class="mini" value={String(feature)} onchange={setFeature} aria-label="Clip Carousel">
+              <option value="0">Automatic</option>
+              <option value="1">Pinned</option>
+              <option value="-1">Hidden</option>
             </select>
           </dd>
         </dl>
