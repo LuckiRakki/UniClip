@@ -83,6 +83,7 @@
       <div class="status" class:on={status.running} title={status.detail ?? ''}>
         <span class="line"><span class="dot" aria-hidden="true"></span>{status.running ? 'Clipping' : status.paused ? 'Paused' : 'Waiting for a game'}</span>
         <span class="muted">{status.running ? `Last ${kept} kept · ${status.source}` : status.paused ? 'Resume from the tray' : 'Starts when a game opens'}</span>
+        {#if status.mic_muted}<span class="muted">Mic muted in clips</span>{/if}
         {#if status.running}
           <button class="save" onclick={() => invoke('save_clip')}>Save clip {#if saveKey}<kbd>{saveKey}</kbd>{/if}</button>
         {/if}

@@ -24,7 +24,7 @@ use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
-use uniclip_engine::{Config, Engine, Event, Mode, Target};
+use uniclip_engine::{Config, Engine, Event, Gain, Mode, Target};
 
 /// How often the foreground window is checked for a game.
 const WATCH_INTERVAL: Duration = Duration::from_secs(2);
@@ -37,6 +37,8 @@ struct Status {
     source: Option<String>,
     detail: Option<String>,
     last_clip: Option<String>,
+    /// Mic muted by the hotkey (the track keeps running, silent).
+    mic_muted: bool,
 }
 
 /// What the engine should be capturing.
@@ -60,6 +62,9 @@ struct AppState {
     pause_item: CheckMenuItem<tauri::Wry>,
     desktop_item: CheckMenuItem<tauri::Wry>,
     save_item: tauri::menu::MenuItem<tauri::Wry>,
+    /// Live audio volumes, shared with every engine this app starts.
+    system_gain: Gain,
+    mic_gain: Gain,
 }
 
 fn state(app: &AppHandle) -> tauri::State<'_, AppState> {
@@ -139,6 +144,8 @@ fn switch_to(app: &AppHandle, source: Source) {
             seg_dir: std::env::temp_dir().join("uniclip-segments"),
             system_audio: settings.system_audio,
             mic: settings.mic,
+            system_gain: state(app).system_gain.clone(),
+            mic_gain: state(app).mic_gain.clone(),
         };
         match Engine::start(cfg, on_engine_event(app.clone())) {
             Ok(engine) => {
@@ -328,6 +335,7 @@ fn set_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
     settings.save(&st.settings_path).map_err(|e| e.to_string())?;
     let _ = st.desktop_item.set_checked(settings.desktop_clipping);
     allow_assets(&app);
+    apply_gains(&app);
     if settings.capture_differs(&old) && st.engine.lock().unwrap().is_some() {
         let source = st.source.lock().unwrap().clone();
         switch_to(&app, source);
@@ -389,8 +397,25 @@ fn run_action(app: &AppHandle, action: &str) {
             let on = !state(app).settings.lock().unwrap().desktop_clipping;
             set_desktop_clipping(app, on);
         }
+        "mute_mic" => {
+            set_status(app, |s| s.mic_muted = !s.mic_muted);
+            apply_gains(app);
+            sound::play_mic(state(app).status.lock().unwrap().mic_muted);
+        }
         _ => {}
     }
+}
+
+/// Copies the volume settings (and the mic mute) into the gains the audio threads read.
+fn apply_gains(app: &AppHandle) {
+    let st = state(app);
+    let (sys, mic) = {
+        let s = st.settings.lock().unwrap();
+        (s.system_volume, s.mic_volume)
+    };
+    let muted = st.status.lock().unwrap().mic_muted;
+    st.system_gain.store(sys, Ordering::Relaxed);
+    st.mic_gain.store(if muted { 0 } else { mic }, Ordering::Relaxed);
 }
 
 /// (Re)registers every bound hotkey from the settings. A combo another app owns stays unregistered;
@@ -514,7 +539,10 @@ fn main() {
                 pause_item: pause.clone(),
                 desktop_item: desktop.clone(),
                 save_item: save.clone(),
+                system_gain: Default::default(),
+                mic_gain: Default::default(),
             });
+            apply_gains(&handle);
             allow_assets(&handle);
 
             let autostart_item = autostart.clone();
