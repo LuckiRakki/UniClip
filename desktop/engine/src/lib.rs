@@ -28,6 +28,8 @@ const QUEUE_SEGMENTS: usize = 5;
 #[derive(Clone, Debug)]
 pub enum Target {
     PrimaryMonitor,
+    /// The monitor the mouse is on when capture starts.
+    MouseMonitor,
     /// First visible, non-minimized window whose title contains this text.
     WindowTitle(String),
     /// A specific window (HWND as an integer), e.g. a detected game.
@@ -170,7 +172,8 @@ fn run(cfg: Config, save: Arc<AtomicBool>, shot: Arc<AtomicBool>, stop: Arc<Atom
     let (item, name) = match &cfg.target {
         Target::WindowTitle(t) => capture::item_for_window(t).map_err(|e| e.to_string())?,
         Target::Window(h) => (capture::item_for_hwnd(*h).map_err(|e| e.to_string())?, cfg.name.clone()),
-        Target::PrimaryMonitor => (capture::item_for_primary_monitor().map_err(|e| e.to_string())?, "primary monitor".into()),
+        Target::PrimaryMonitor => (capture::item_for_monitor(false).map_err(|e| e.to_string())?, "primary monitor".into()),
+        Target::MouseMonitor => (capture::item_for_monitor(true).map_err(|e| e.to_string())?, "monitor under the mouse".into()),
     };
     let size = item.Size().map_err(|e| e.to_string())?;
     if size.Width < 128 || size.Height < 128 {

@@ -14,6 +14,8 @@ pub struct Settings {
     pub clip_secs: u32,
     pub fps: u32,
     pub mbps: u32,
+    /// Desktop clipping records "main" (primary) or "mouse" (the monitor under the mouse).
+    pub desktop_monitor: String,
     /// FFmpeg encoder name, or "auto" to try AMF, then NVENC.
     pub encoder: String,
     pub clips_dir: PathBuf,
@@ -105,6 +107,7 @@ impl Default for Settings {
             clip_secs: 30,
             fps: 60,
             mbps: 20, // Balanced preset
+            desktop_monitor: "main".into(),
             encoder: "auto".into(),
             clips_dir: PathBuf::from(std::env::var("USERPROFILE").unwrap_or_default()).join("Videos").join("UniClip"),
             storage_cap_gb: 0,
@@ -156,8 +159,8 @@ impl Settings {
 
     /// True if the running buffer has to restart to pick up `other`'s values.
     pub fn capture_differs(&self, other: &Settings) -> bool {
-        (&self.buffer_mode, self.clip_secs, self.fps, self.mbps, &self.encoder, &self.clips_dir, self.system_audio, self.mic, self.discord_audio)
-            != (&other.buffer_mode, other.clip_secs, other.fps, other.mbps, &other.encoder, &other.clips_dir, other.system_audio, other.mic, other.discord_audio)
+        (&self.buffer_mode, self.clip_secs, self.fps, self.mbps, &self.encoder, &self.clips_dir, self.system_audio, self.mic, self.discord_audio, &self.desktop_monitor)
+            != (&other.buffer_mode, other.clip_secs, other.fps, other.mbps, &other.encoder, &other.clips_dir, other.system_audio, other.mic, other.discord_audio, &other.desktop_monitor)
     }
 
     pub fn encoders(&self) -> Vec<String> {

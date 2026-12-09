@@ -161,7 +161,7 @@ fn switch_to(app: &AppHandle, source: Source) {
             });
             return;
         }
-        Source::Desktop => (Target::PrimaryMonitor, "Desktop".to_string()),
+        Source::Desktop => (if settings.desktop_monitor == "mouse" { Target::MouseMonitor } else { Target::PrimaryMonitor }, "Desktop".to_string()),
         Source::Game(g) => {
             let folder = games::folder_name(&g.name);
             adopt_old_folder(&settings.clips_dir, &games::folder_name(&g.key), &folder);

@@ -68,8 +68,13 @@ pub fn item_for_hwnd(hwnd: isize) -> Result<GraphicsCaptureItem> {
     unsafe { interop.CreateForWindow(HWND(hwnd as _)) }
 }
 
-pub fn item_for_primary_monitor() -> Result<GraphicsCaptureItem> {
-    let mon = unsafe { MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY) };
+/// The main monitor, or the one the mouse is on.
+pub fn item_for_monitor(under_mouse: bool) -> Result<GraphicsCaptureItem> {
+    let mut at = POINT { x: 0, y: 0 };
+    if under_mouse {
+        let _ = unsafe { windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut at) };
+    }
+    let mon = unsafe { MonitorFromPoint(at, if under_mouse { windows::Win32::Graphics::Gdi::MONITOR_DEFAULTTONEAREST } else { MONITOR_DEFAULTTOPRIMARY }) };
     let interop = windows::core::factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()?;
     unsafe { interop.CreateForMonitor(mon) }
 }

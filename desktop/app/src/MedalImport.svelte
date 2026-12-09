@@ -78,7 +78,7 @@
     {/if}
     <span class="hint">Game and date come from Medal's folders and file times. Clips that only live in Medal's cloud can't be imported; download them from Medal first.</span>
     <div class="actions">
-      <button class="link" onclick={onclose}>Skip for Now</button>
+      <button class="ghost" onclick={onclose}>Skip for Now</button>
       <span class="grow"></span>
       <button disabled={!found?.count} onclick={start}>{verbs[mode]} {found?.count ?? 0} Clips</button>
     </div>
