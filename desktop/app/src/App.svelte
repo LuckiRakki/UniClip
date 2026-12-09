@@ -6,6 +6,7 @@
   import Capture from './Capture.svelte';
   import MedalImport from './MedalImport.svelte';
   import GameIcon from './GameIcon.svelte';
+  import Logo from './Logo.svelte';
   import { formatSize } from './format.js';
   import { settings, loadSettings, saveSettings, loadIcons } from './settings.svelte.js';
 
@@ -13,6 +14,8 @@
   let page = $state('library');
   let clips = $state([]);
   let saveKey = $state('');
+  // Bumped on every saved clip to replay the logo animation.
+  let saves = $state(0);
   // Offered during first-run setup when a Medal folder is on this PC.
   let medal = $state(null);
 
@@ -27,16 +30,17 @@
   }
 
   $effect(() => {
-    invoke('get_status').then((s) => (status = s));
+    let lastClip;
+    invoke('get_status').then((s) => ((status = s), (lastClip ??= s.last_clip)));
     loadClips();
     loadKeys();
     loadSettings().then(() => {
       if (!settings.value.first_run_done) invoke('medal_find').then((f) => (medal = f));
     });
-    let lastClip = null;
     const offStatus = listen('status', (e) => {
       status = e.payload;
       if (status.last_clip && status.last_clip !== lastClip) {
+        if (lastClip !== undefined) saves++;
         lastClip = status.last_clip;
         loadClips();
       }
@@ -82,7 +86,7 @@
 <div class="app">
   <aside>
     <div class="brand">
-      <img src="/icon.svg" alt="" width="34" height="34" />
+      {#key saves}<Logo />{/key}
       <span>UniClip</span>
     </div>
 
@@ -180,7 +184,7 @@
     font: 600 19px var(--font-title);
     letter-spacing: -0.01em;
   }
-  .brand img {
+  .brand :global(svg) {
     margin: -4px;
   }
   .status {
