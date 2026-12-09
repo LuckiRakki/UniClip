@@ -40,6 +40,8 @@ struct Status {
     last_clip: Option<String>,
     /// Mic muted by the hotkey (the track keeps running, silent).
     mic_muted: bool,
+    /// Drive nearly full or clips over the size limit.
+    storage_warning: Option<String>,
 }
 
 /// What the engine should be capturing.
@@ -100,12 +102,14 @@ fn on_engine_event(app: AppHandle) -> uniclip_engine::OnEvent {
             let name = p.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let _ = app.notification().builder().title("Clip saved").body(name).show();
             set_status(&app, |s| s.last_clip = Some(p.display().to_string()));
+            check_storage(&app);
         }
         Event::Screenshot(p) => {
             if state(&app).settings.lock().unwrap().save_sound {
                 sound::play_saved();
             }
             set_status(&app, |s| s.last_clip = Some(p.display().to_string()));
+            check_storage(&app);
         }
         Event::ScreenshotFailed(e) => {
             let _ = app.notification().builder().title("Screenshot not saved").body(&e).show();
@@ -120,6 +124,24 @@ fn on_engine_event(app: AppHandle) -> uniclip_engine::OnEvent {
             s.detail = Some(e);
         }),
     })
+}
+
+/// Updates the storage warning; a new warning also shows as a notification once.
+fn check_storage(app: &AppHandle) {
+    let st = state(app);
+    let (dir, cap) = {
+        let s = st.settings.lock().unwrap();
+        (s.clips_dir.clone(), s.storage_cap_gb)
+    };
+    let used: u64 = library::scan(&dir, &st.thumbs_dir).iter().map(|c| c.size).sum();
+    let warning = library::storage_warning(used, library::free_bytes(&dir), cap);
+    let old = st.status.lock().unwrap().storage_warning.clone();
+    if warning != old {
+        if let Some(w) = &warning {
+            let _ = app.notification().builder().title("UniClip storage").body(w).show();
+        }
+        set_status(app, |s| s.storage_warning = warning);
+    }
 }
 
 /// Stops the current engine and starts one for `source` (or none for Nothing).
@@ -418,6 +440,7 @@ fn set_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
     let _ = st.desktop_item.set_checked(settings.desktop_clipping);
     allow_assets(&app);
     apply_gains(&app);
+    check_storage(&app);
     if settings.capture_differs(&old) && st.engine.lock().unwrap().is_some() {
         let source = st.source.lock().unwrap().clone();
         switch_to(&app, source);
@@ -636,6 +659,8 @@ fn main() {
                 mic_gain: Default::default(),
             });
             apply_gains(&handle);
+            let h = handle.clone();
+            std::thread::spawn(move || check_storage(&h));
             allow_assets(&handle);
 
             let autostart_item = autostart.clone();

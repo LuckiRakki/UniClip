@@ -155,6 +155,15 @@
             <div class="what"><span class="path" title={s.clips_dir}>{s.clips_dir}</span><small>One folder per game</small></div>
             <button class="ghost" onclick={changeFolder}>Change</button>
           </div>
+          <label class="row">
+            <span class="what"><span>Size limit</span><small>Warns when clips go over it. Nothing is deleted.</small></span>
+            <select value={s.storage_cap_gb} onchange={(e) => saveSettings({ storage_cap_gb: +e.currentTarget.value })}>
+              {#each [0, 50, 100, 250, 500, 1000, 2000] as gb (gb)}
+                <option value={gb}>{gb === 0 ? 'No limit' : gb < 1000 ? `${gb} GB` : `${gb / 1000} TB`}</option>
+              {/each}
+            </select>
+          </label>
+          {#if status?.storage_warning}<p class="warn" role="alert">{status.storage_warning}</p>{/if}
         </section>
       </div>
     </div>
@@ -218,6 +227,11 @@
     text-align: right;
     font-size: 13px;
     font-weight: 600;
+  }
+  .warn {
+    margin: 0;
+    font-size: 13px;
+    color: var(--peach);
   }
   .path {
     overflow: hidden;

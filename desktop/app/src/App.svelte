@@ -49,6 +49,7 @@
     const secs = settings.value?.clip_secs ?? 0;
     return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   });
+  let cap = $derived(settings.value?.storage_cap_gb ?? 0);
   let used = $derived(clips.reduce((n, c) => n + c.size, 0));
   // Top games by clip count, like the mockup's pinned games (pinning itself comes later).
   let topGames = $derived.by(() => {
@@ -113,7 +114,13 @@
     </nav>
 
     <footer>
-      <div class="between"><span class="muted">This PC</span><span>{formatSize(used)}</span></div>
+      <div class="between"><span class="muted">This PC</span><span>{formatSize(used)}{#if cap} / {cap} GB{/if}</span></div>
+      {#if cap}
+        <div class="bar" role="progressbar" aria-label="Clip storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(Math.min(1, used / (cap * 1e9)) * 100)}>
+          <div style="width: {Math.min(100, (used / (cap * 1e9)) * 100)}%" class:over={used > cap * 1e9}></div>
+        </div>
+      {/if}
+      {#if status?.storage_warning}<span class="warn" role="alert">{status.storage_warning}</span>{/if}
       <button class="link" onclick={() => invoke('open_clips_folder')}>Open clips folder</button>
     </footer>
   </aside>
@@ -296,6 +303,24 @@
     padding: 12px;
     border-top: 1px solid var(--line);
     font-size: 13px;
+  }
+  .bar {
+    align-self: stretch;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .bar div {
+    height: 100%;
+    background: var(--text);
+  }
+  .bar div.over {
+    background: var(--peach);
+  }
+  .warn {
+    font-size: 12px;
+    color: var(--peach);
   }
   .between {
     align-self: stretch;

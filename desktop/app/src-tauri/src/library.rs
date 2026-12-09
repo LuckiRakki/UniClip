@@ -6,7 +6,11 @@ use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
+use std::os::windows::ffi::OsStrExt;
+
 use serde::Serialize;
+use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+use windows::core::PCWSTR;
 
 const VIDEO_EXTS: [&str; 3] = ["mp4", "mkv", "mov"];
 const IMAGE_EXTS: [&str; 3] = ["png", "jpg", "jpeg"];
@@ -74,6 +78,28 @@ pub fn scan(dir: &Path, thumbs: &Path) -> Vec<Clip> {
     clips
 }
 
+/// Free bytes on the drive holding `dir` (or its nearest existing parent).
+pub fn free_bytes(dir: &Path) -> Option<u64> {
+    let existing = dir.ancestors().find(|p| p.exists())?;
+    let wide: Vec<u16> = existing.as_os_str().encode_wide().chain([0]).collect();
+    let mut free = 0u64;
+    unsafe { GetDiskFreeSpaceExW(PCWSTR(wide.as_ptr()), Some(&mut free), None, None) }.ok()?;
+    Some(free)
+}
+
+/// Below this much free space, new clips may fail to save.
+pub const LOW_FREE: u64 = 5_000_000_000;
+
+/// The warning to show, if any: a nearly full drive first, then going over the size limit.
+pub fn storage_warning(used: u64, free: Option<u64>, cap_gb: u32) -> Option<String> {
+    let gb = |b: u64| b as f64 / 1e9;
+    match free {
+        Some(f) if f < LOW_FREE => Some(format!("Only {:.1} GB free on the clips drive. New clips may not save.", gb(f))),
+        _ if cap_gb > 0 && used > cap_gb as u64 * 1_000_000_000 => Some(format!("Clips use {:.1} GB, over your {cap_gb} GB limit. Delete or move some clips.", gb(used))),
+        _ => None,
+    }
+}
+
 /// Thumbnail and duration files for a clip; the name changes when the file does.
 fn cache_paths(thumbs: &Path, c: &Clip) -> (PathBuf, PathBuf) {
     let mut h = DefaultHasher::new();
@@ -102,6 +128,15 @@ pub fn is_clip(dir: &Path, path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn storage_warnings() {
+        assert_eq!(storage_warning(10, Some(LOW_FREE * 2), 0), None);
+        assert!(storage_warning(10, Some(1_000_000_000), 0).unwrap().starts_with("Only 1.0 GB free"));
+        assert!(storage_warning(3_000_000_000, Some(LOW_FREE * 2), 2).unwrap().contains("over your 2 GB limit"));
+        assert_eq!(storage_warning(1_000_000_000, None, 2), None);
+        assert!(free_bytes(&std::env::temp_dir().join("does-not-exist-yet")).is_some());
+    }
 
     #[test]
     fn scans_game_folders_and_guards_paths() {
