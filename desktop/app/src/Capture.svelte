@@ -36,6 +36,18 @@
     const dir = await invoke('pick_folder');
     if (dir && (await saveSettings({ clips_dir: dir }))) onchanged?.();
   }
+
+  // Private apps: typed as a program name; ".exe" is added when left out.
+  let privateApp = $state('');
+  function addPrivate(e) {
+    e.preventDefault();
+    let a = privateApp.trim().split(/[\\/]/).pop();
+    if (!a) return;
+    if (!/\.exe$/i.test(a)) a += '.exe';
+    const list = settings.value.privacy_apps ?? [];
+    if (!list.some((x) => x.toLowerCase() === a.toLowerCase())) saveSettings({ privacy_apps: [...list, a] });
+    privateApp = '';
+  }
 </script>
 
 <div class="page">
@@ -177,6 +189,18 @@
               <option value="mouse">Monitor Under the Mouse</option>
             </select>
           </label>
+          <div class="group">
+            <span class="field-label">Private Apps</span>
+            <small class="hint">While one of these is in front, desktop clips record black (sound keeps going). Games are never affected.</small>
+            <div class="apps">
+              {#each s.privacy_apps ?? [] as app (app)}
+                <button class="app-chip" onclick={() => saveSettings({ privacy_apps: s.privacy_apps.filter((a) => a !== app) })} title="Remove {app}" aria-label="Remove {app}">{app} ×</button>
+              {/each}
+              <form onsubmit={addPrivate}>
+                <input class="app-input" bind:value={privateApp} placeholder="Add a program, e.g. Signal.exe" aria-label="Add a private program" />
+              </form>
+            </div>
+          </div>
         </section>
 
         <section class="panel">
@@ -276,5 +300,23 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
+  }
+  .apps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .app-chip {
+    background: var(--surface-2);
+    color: var(--text-soft);
+    font-weight: 500;
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 7px;
+  }
+  .app-input {
+    font-size: 12px;
+    width: 210px;
   }
 </style>

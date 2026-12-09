@@ -90,6 +90,7 @@ fn run(args: Args) -> Result<(), String> {
         fps: args.fps,
         mbps: args.mbps,
         max_height: args.max_height,
+        record: false,
         encoder: args.encoder.clone(),
         out_dir: args.out.clone(),
         name: "UniClip".into(),

@@ -12,6 +12,7 @@ mod meta;
 mod notify;
 mod overlay;
 mod settings;
+mod toast;
 mod sound;
 
 use std::path::PathBuf;
@@ -45,6 +46,12 @@ struct Status {
     mic_muted: bool,
     /// Drive nearly full or clips over the size limit.
     storage_warning: Option<String>,
+    /// A full recording is running (or will, once something is being captured).
+    recording: bool,
+    /// When it started, in seconds since 1970, for the timer in the window.
+    recording_since: Option<u64>,
+    /// Desktop clipping is recording black because a private app is in front.
+    private: bool,
 }
 
 /// What the engine should be capturing.
@@ -65,6 +72,12 @@ struct AppState {
     /// Library thumbnail cache.
     thumbs_dir: PathBuf,
     meta: meta::Meta,
+    /// Marker hotkey presses, matched to clips when they're saved.
+    markers: Mutex<Vec<std::time::SystemTime>>,
+    /// A clip the toast asked to open, for the window to pick up once it has loaded.
+    pending_open: Mutex<Option<String>>,
+    /// When the last Save Clip was pressed: the saved clip ends there.
+    last_save: Mutex<Option<std::time::SystemTime>>,
     thumbs_running: AtomicBool,
     pause_item: CheckMenuItem<tauri::Wry>,
     desktop_item: CheckMenuItem<tauri::Wry>,
@@ -105,7 +118,8 @@ fn on_engine_event(app: AppHandle) -> uniclip_engine::OnEvent {
                 sound::play_saved();
             }
             let name = p.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            notify::show("Clip Saved", &name);
+            attach_markers(&app, &p);
+            toast::clip_saved(&app, &p, name.ends_with("(Recording)"));
             set_status(&app, |s| s.last_clip = Some(p.display().to_string()));
             check_storage(&app);
         }
@@ -157,7 +171,10 @@ fn switch_to(app: &AppHandle, source: Source) {
     let settings = state(app).settings.lock().unwrap().clone();
     let (target, name) = match &source {
         Source::Nothing => {
+            // Nothing to record any more: the recording ended with the engine.
             set_status(app, |s| {
+                s.recording = false;
+                s.recording_since = None;
                 s.running = false;
                 s.source = None;
                 s.detail = Some("waiting for a game".into());
@@ -188,6 +205,7 @@ fn switch_to(app: &AppHandle, source: Source) {
             fps: settings.fps,
             mbps: settings.mbps,
             max_height: settings.max_height,
+            record: state(app).status.lock().unwrap().recording,
             encoder,
             // Clips\<Game>\<Game> - date time.mp4, Clips\Desktop\Desktop - date time.mp4
             out_dir: settings.clips_dir.join(&name),
@@ -366,6 +384,26 @@ fn watch_games(app: AppHandle) {
     });
 }
 
+/// Blanks Desktop clipping while an app from the privacy list is in front. Polls quickly so
+/// little of the app ever reaches the buffer; games are captured by window, so they don't need it.
+fn watch_privacy(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        let st = state(&app);
+        let desktop = *st.source.lock().unwrap() == Source::Desktop;
+        let private = desktop && {
+            let list = st.settings.lock().unwrap().privacy_apps.clone();
+            !list.is_empty() && games::foreground_exe().is_some_and(|exe| list.iter().any(|a| a.eq_ignore_ascii_case(&exe)))
+        };
+        if let Some(e) = st.engine.lock().unwrap().as_ref() {
+            e.set_private(private);
+        }
+        if st.status.lock().unwrap().private != private {
+            set_status(&app, |s| s.private = private);
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    });
+}
+
 fn set_paused(app: &AppHandle, paused: bool) {
     state(app).status.lock().unwrap().paused = paused;
     if paused {
@@ -375,6 +413,8 @@ fn set_paused(app: &AppHandle, paused: bool) {
             s.running = false;
             s.source = None;
             s.detail = None;
+            s.recording = false;
+            s.recording_since = None;
         });
     } else {
         let want = wanted_source(app);
@@ -394,8 +434,38 @@ fn set_desktop_clipping(app: &AppHandle, on: bool) {
 
 fn save_now(app: &AppHandle) {
     if let Some(e) = state(app).engine.lock().unwrap().as_ref() {
+        *state(app).last_save.lock().unwrap() = Some(std::time::SystemTime::now());
         e.save_clip();
     }
+}
+
+fn set_recording(app: &AppHandle, on: bool) {
+    let st = state(app);
+    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    set_status(app, |s| {
+        s.recording = on;
+        s.recording_since = on.then_some(since);
+    });
+    if let Some(e) = st.engine.lock().unwrap().as_ref() {
+        e.set_recording(on);
+    }
+    sound::play_record(on);
+}
+
+/// Stores the markers that fall inside a clip that was just saved, as seconds into it.
+fn attach_markers(app: &AppHandle, clip: &std::path::Path) {
+    use std::time::{Duration, SystemTime};
+    let st = state(app);
+    let recording = clip.file_stem().is_some_and(|s| s.to_string_lossy().ends_with("(Recording)"));
+    let end = if recording { None } else { st.last_save.lock().unwrap().take() }.unwrap_or_else(SystemTime::now);
+    let Ok(info) = uniclip_engine::edit::probe(clip) else { return };
+    let start = end - Duration::from_secs_f64(info.duration);
+    let mut markers = st.markers.lock().unwrap();
+    for m in markers.iter().filter(|m| **m >= start && **m <= end) {
+        let _ = st.meta.add_marker(clip, m.duration_since(start).unwrap_or_default().as_secs_f64());
+    }
+    // Nothing older than the longest possible clip can match again.
+    markers.retain(|m| m.elapsed().is_ok_and(|e| e < Duration::from_secs(15 * 60)));
 }
 
 fn open_window(app: &AppHandle) {
@@ -562,6 +632,32 @@ fn set_clip_game(app: AppHandle, paths: Vec<String>, game: String) -> Result<(),
     Ok(())
 }
 
+/// Opens the window on a clip (the toast's Open button).
+#[tauri::command]
+fn open_in_app(app: AppHandle, path: String) -> Result<(), String> {
+    checked_clip(&app, &path)?;
+    *state(&app).pending_open.lock().unwrap() = Some(path.clone());
+    toast::close(&app);
+    open_window(&app);
+    let _ = app.emit_to("main", "open-clip", path);
+    Ok(())
+}
+
+#[tauri::command]
+fn take_pending_open(app: AppHandle) -> Option<String> {
+    state(&app).pending_open.lock().unwrap().take()
+}
+
+#[tauri::command]
+fn close_toast(app: AppHandle) {
+    toast::close(&app);
+}
+
+#[tauri::command]
+fn toggle_recording(app: AppHandle) {
+    run_action(&app, "record");
+}
+
 #[tauri::command]
 fn open_game_folder(app: AppHandle, game: String) -> Result<(), String> {
     let dir = state(&app).settings.lock().unwrap().clips_dir.join(games::folder_name(&game));
@@ -696,6 +792,16 @@ fn run_action(app: &AppHandle, action: &str) {
         "screenshot" => {
             if let Some(e) = &*state(app).engine.lock().unwrap() {
                 e.screenshot();
+            }
+        }
+        "record" => {
+            let on = !state(app).status.lock().unwrap().recording;
+            set_recording(app, on);
+        }
+        "marker" => {
+            if state(app).status.lock().unwrap().running {
+                state(app).markers.lock().unwrap().push(std::time::SystemTime::now());
+                sound::play_marker();
             }
         }
         "open_app" => open_window(app),
@@ -846,6 +952,9 @@ fn main() {
                 settings: Mutex::new(settings),
                 settings_path,
                 thumbs_dir: app.path().app_cache_dir()?.join("thumbs"),
+                markers: Mutex::new(Vec::new()),
+                last_save: Mutex::new(None),
+                pending_open: Mutex::new(None),
                 meta: meta::Meta::load(app.path().app_data_dir()?.join("library.json")),
                 thumbs_running: AtomicBool::new(false),
                 pause_item: pause.clone(),
@@ -902,6 +1011,7 @@ fn main() {
                 open_window(&handle);
             }
 
+            watch_privacy(handle.clone());
             watch_games(handle);
             Ok(())
         })
@@ -920,6 +1030,10 @@ fn main() {
             delete_clips,
             set_clip_game,
             open_game_folder,
+            toggle_recording,
+            open_in_app,
+            take_pending_open,
+            close_toast,
             compress_plan,
             export_clip,
             cancel_export,

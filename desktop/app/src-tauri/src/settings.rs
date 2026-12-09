@@ -49,6 +49,8 @@ pub struct Settings {
     pub game_names: BTreeMap<String, String>,
     /// Games shown under Pinned Games in the sidebar, by folder name.
     pub pinned_games: Vec<String>,
+    /// Programs (exe file names) that blank Desktop clipping while they're in front.
+    pub privacy_apps: Vec<String>,
     /// Look-alike game pairs ("a|b", sorted) the user chose to keep separate.
     pub keep_separate: Vec<String>,
 }
@@ -63,17 +65,21 @@ pub struct Hotkeys {
     pub desktop_clipping: String,
     pub mute_mic: String,
     pub screenshot: String,
+    /// Start or stop a full recording.
+    pub record: String,
+    /// Drop a marker on the buffer timeline.
+    pub marker: String,
 }
 
 impl Default for Hotkeys {
     fn default() -> Self {
         // Defaults from the UX spec; pause and desktop clipping start unbound.
-        Self { save_clip: "alt+F10".into(), open_app: "alt+KeyU".into(), pause: String::new(), desktop_clipping: String::new(), mute_mic: String::new(), screenshot: String::new() }
+        Self { save_clip: "alt+F10".into(), open_app: "alt+KeyU".into(), pause: String::new(), desktop_clipping: String::new(), mute_mic: String::new(), screenshot: String::new(), record: "alt+F9".into(), marker: "alt+KeyM".into() }
     }
 }
 
 impl Hotkeys {
-    pub const ACTIONS: [&'static str; 6] = ["save_clip", "screenshot", "open_app", "pause", "desktop_clipping", "mute_mic"];
+    pub const ACTIONS: [&'static str; 8] = ["save_clip", "screenshot", "record", "marker", "open_app", "pause", "desktop_clipping", "mute_mic"];
 
     pub fn get(&self, action: &str) -> Option<&String> {
         match action {
@@ -83,6 +89,8 @@ impl Hotkeys {
             "desktop_clipping" => Some(&self.desktop_clipping),
             "mute_mic" => Some(&self.mute_mic),
             "screenshot" => Some(&self.screenshot),
+            "record" => Some(&self.record),
+            "marker" => Some(&self.marker),
             _ => None,
         }
     }
@@ -95,6 +103,8 @@ impl Hotkeys {
             "desktop_clipping" => &mut self.desktop_clipping,
             "mute_mic" => &mut self.mute_mic,
             "screenshot" => &mut self.screenshot,
+            "record" => &mut self.record,
+            "marker" => &mut self.marker,
             _ => return Err(format!("unknown action {action}")),
         };
         *slot = combo;
@@ -132,6 +142,8 @@ impl Default for Settings {
             game_overlay: true,
             game_names: BTreeMap::new(),
             pinned_games: Vec::new(),
+            // Common password managers; the list is the user's to change.
+            privacy_apps: ["1Password.exe", "Bitwarden.exe", "KeePass.exe", "KeePassXC.exe", "Dashlane.exe", "NordPass.exe"].map(String::from).to_vec(),
             keep_separate: Vec::new(),
             first_run_done: false,
         }

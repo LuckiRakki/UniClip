@@ -113,6 +113,20 @@ fn exe_path(pid: u32) -> Option<String> {
     }
 }
 
+/// File name of the foreground window's program ("KeePassXC.exe"), if any.
+pub fn foreground_exe() -> Option<String> {
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        if hwnd.0.is_null() {
+            return None;
+        }
+        let mut pid = 0;
+        GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        let exe = exe_path(pid)?;
+        Some(exe.rsplit(['\\', '/']).next().unwrap_or(&exe).to_string())
+    }
+}
+
 /// The game in the foreground right now, if any (minimized windows don't count).
 pub fn foreground_game() -> Option<Game> {
     unsafe {

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: core events only; app features go through our own commands.",
-  "windows": ["main"],
+  "description": "Main window and the clip-saved toast: core events only; app features go through our own commands.",
+  "windows": ["main", "toast"],
   "permissions": ["core:default"]
 }

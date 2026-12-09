@@ -9,6 +9,7 @@
   import MedalImport from './MedalImport.svelte';
   import GameIcon from './GameIcon.svelte';
   import Logo from './Logo.svelte';
+  import Toast from './Toast.svelte';
   import { formatSize } from './format.js';
   import { settings, loadSettings, saveSettings, loadIcons } from './settings.svelte.js';
 
@@ -32,6 +33,19 @@
   let saves = $state(0);
   // Offered during first-run setup when a Medal folder is on this PC.
   let medal = $state(null);
+  // The clip-saved toast, when the window is on screen.
+  let toast = $state(null);
+
+  // Opens a clip by path (from the toast), after reloading the list if it's new.
+  async function openPath(path) {
+    toast = null;
+    if (!clips.some((c) => c.path === path)) await loadClips();
+    const c = clips.find((c) => c.path === path);
+    if (c) {
+      page = 'library';
+      open = c;
+    }
+  }
 
   async function loadKeys() {
     const rows = await invoke('get_hotkeys');
@@ -64,10 +78,32 @@
     const offClip = listen('clip', (e) => {
       clips = clips.map((c) => (c.path === e.payload.path ? e.payload : c));
     });
+    const offToast = listen('toast', (e) => (toast = e.payload));
+    const offOpen = listen('open-clip', (e) => {
+      invoke('take_pending_open');
+      openPath(e.payload);
+    });
+    invoke('take_pending_open').then((p) => p && openPath(p));
     return () => {
+      offToast.then((f) => f());
+      offOpen.then((f) => f());
       offStatus.then((f) => f());
       offClip.then((f) => f());
     };
+  });
+
+  // Ticks once a second while a recording runs, for its timer.
+  let now = $state(Date.now() / 1000);
+  $effect(() => {
+    if (!status?.recording) return;
+    const t = setInterval(() => (now = Date.now() / 1000), 1000);
+    return () => clearInterval(t);
+  });
+  let recTime = $derived.by(() => {
+    const s = Math.max(0, Math.round(now - (status?.recording_since ?? now)));
+    const h = Math.floor(s / 3600);
+    const mm = String(Math.floor((s % 3600) / 60)).padStart(h ? 2 : 1, '0');
+    return `${h ? h + ':' : ''}${mm}:${String(s % 60).padStart(2, '0')}`;
   });
 
   let kept = $derived.by(() => {
@@ -115,8 +151,15 @@
         <span class="line"><span class="dot" aria-hidden="true"></span>{status.running ? 'Clipping' : status.paused ? 'Paused' : 'Waiting For a Game'}</span>
         <span class="muted">{status.running ? `Last ${kept} Kept · ${status.source}` : status.paused ? 'Resume From the Tray' : 'Starts When a Game Opens'}</span>
         {#if status.mic_muted}<span class="muted">Mic Muted in Clips</span>{/if}
+        {#if status.private}<span class="muted">Private App in Front: Recording Black</span>{/if}
         {#if status.running}
           <button class="save" onclick={() => invoke('save_clip')}>Save Clip {#if saveKey}<kbd>{saveKey}</kbd>{/if}</button>
+        {/if}
+        {#if status.recording}
+          <span class="rec-line"><span class="rec-dot" aria-hidden="true"></span>Recording {recTime}</span>
+        {/if}
+        {#if status.running || status.recording}
+          <button class="save" onclick={() => invoke('toggle_recording')}>{status.recording ? 'Stop Recording' : 'Start Recording'}</button>
         {/if}
       </div>
     {/if}
@@ -180,9 +223,18 @@
       <Settings />
     {/if}
   </main>
+  {#if toast}
+    {#key toast.path}<div class="toast-slot"><Toast data={toast} onopen={openPath} onclose={() => (toast = null)} /></div>{/key}
+  {/if}
 </div>
 
 <style>
+  .toast-slot {
+    position: fixed;
+    top: 18px;
+    right: 22px;
+    z-index: 50;
+  }
   .app {
     display: grid;
     grid-template-columns: 232px 1fr;
@@ -290,6 +342,31 @@
     font-size: 12px;
     color: var(--text-dim);
     padding: 0 10px 6px;
+  }
+  .rec-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #f3a3a3;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .rec-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #e5484d;
+    animation: rec 1.2s ease-in-out infinite;
+  }
+  @keyframes rec {
+    50% {
+      opacity: 0.35;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rec-dot {
+      animation: none;
+    }
   }
   .navlink,
   .gamelink {
