@@ -4,9 +4,11 @@
   import { invoke, convertFileSrc } from '@tauri-apps/api/core';
   import { formatSize, formatDuration, formatDate } from './format.js';
   import { gameIcon, gameAbbr } from './games.js';
+  import MedalImport from './MedalImport.svelte';
 
   let { clips, status, saveKey, onrenamed } = $props();
 
+  let importing = $state(false);
   let renaming = $state(null);
   let renameError = $state('');
 
@@ -44,6 +46,7 @@
     ['clips', 'Clips', (c) => c.kind === 'clip'],
     ['shots', 'Screenshots', (c) => c.kind === 'shot'],
     ['desktop', 'Desktop', (c) => c.game === 'Desktop'],
+    ['medal', 'From Medal', (c) => c.source === 'medal'],
   ];
   let counts = $derived(Object.fromEntries(filters.map(([id, , test]) => [id, clips.filter(test).length])));
   let total = $derived(clips.reduce((n, c) => n + c.size, 0));
@@ -73,6 +76,7 @@
     <kbd>Ctrl K</kbd>
   </label>
   <span class="grow"></span>
+  <button class="ghost" onclick={() => (importing = !importing)} aria-expanded={importing}>Import</button>
   <button class="ghost" onclick={() => invoke('open_clips_folder')}>Open folder</button>
 </header>
 
@@ -93,6 +97,10 @@
     {/if}
     <button class="ghost" onclick={() => (sort = (sort + 1) % sorts.length)} aria-label="Sort: {sorts[sort][0]}, click to change">{sorts[sort][0]}</button>
   </div>
+
+  {#if importing}
+    <MedalImport onimported={onrenamed} onclose={() => (importing = false)} />
+  {/if}
 
   {#if renaming !== null}
     <form class="rename" onsubmit={rename}>

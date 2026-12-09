@@ -4,6 +4,7 @@
   import Library from './Library.svelte';
   import Settings from './Settings.svelte';
   import Capture from './Capture.svelte';
+  import MedalImport from './MedalImport.svelte';
   import { gameIcon, gameAbbr } from './games.js';
   import { formatSize } from './format.js';
   import { settings, loadSettings, saveSettings } from './settings.svelte.js';
@@ -12,6 +13,8 @@
   let page = $state('library');
   let clips = $state([]);
   let saveKey = $state('');
+  // Offered during first-run setup when a Medal folder is on this PC.
+  let medal = $state(null);
 
   async function loadKeys() {
     const rows = await invoke('get_hotkeys');
@@ -26,7 +29,9 @@
     invoke('get_status').then((s) => (status = s));
     loadClips();
     loadKeys();
-    loadSettings();
+    loadSettings().then(() => {
+      if (!settings.value.first_run_done) invoke('medal_find').then((f) => (medal = f));
+    });
     let lastClip = null;
     const offStatus = listen('status', (e) => {
       status = e.payload;
@@ -128,6 +133,9 @@
   <main>
     {#if settings.value && !settings.value.first_run_done}
       <Capture {status} onchanged={() => (loadKeys(), loadClips())} title="Welcome to UniClip" sub="Check these defaults. Everything here can be changed later in Capture & hotkeys." />
+      {#if medal}
+        <div class="setup-medal"><MedalImport found={medal} onimported={loadClips} onclose={() => (medal = null)} /></div>
+      {/if}
       <div class="finish">
         <span class="muted">UniClip starts clipping as soon as you open a game.</span>
         <button onclick={() => saveSettings({ first_run_done: true })}>Start clipping</button>
@@ -309,6 +317,9 @@
     padding: 12px;
     border-top: 1px solid var(--line);
     font-size: 13px;
+  }
+  .setup-medal {
+    padding: 0 32px 24px;
   }
   .finish {
     position: sticky;
