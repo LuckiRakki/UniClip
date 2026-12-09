@@ -4,6 +4,7 @@
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
   import { formatDuration, formatSize } from './format.js';
+  import Logo from './Logo.svelte';
 
   let { data, onopen, onclose } = $props();
   // null, or { progress } while compressing, then { done } or { error }.
@@ -33,7 +34,7 @@
 
 <div class="toast" role="status" onpointerenter={() => (hover = true)} onpointerleave={() => (hover = false)}>
   <div class="top">
-    <img src="/icon.svg" alt="" width="34" height="34" />
+    <Logo size={34} />
     <div class="text">
       <strong><span class="dot" aria-hidden="true"></span>{data.title.endsWith('(Recording)') ? 'Recording Saved' : 'Clip Saved'}</strong>
       <span>{[data.game, data.duration && formatDuration(data.duration), data.size && formatSize(data.size)].filter(Boolean).join(' · ')}</span>

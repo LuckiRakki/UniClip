@@ -582,7 +582,7 @@
     padding: 0;
     border: none;
     border-radius: 2px;
-    background: var(--indigo);
+    background: var(--warn);
     box-shadow: 0 0 0 1px rgba(5, 7, 13, 0.6);
     z-index: 2;
     cursor: pointer;
@@ -595,7 +595,7 @@
     width: 12px;
     height: 12px;
     border-radius: 50%;
-    background: var(--indigo);
+    background: var(--warn);
     border: 2px solid #fff;
     box-sizing: border-box;
   }
