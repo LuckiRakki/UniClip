@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Main window and the clip-saved toast: core events only; app features go through our own commands.",
-  "windows": ["main", "toast"],
+  "windows": ["main", "toast", "traymenu"],
   "permissions": ["core:default"]
 }

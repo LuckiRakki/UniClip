@@ -13,6 +13,7 @@ mod notify;
 mod overlay;
 mod settings;
 mod toast;
+mod tray_menu;
 mod sound;
 
 use std::path::PathBuf;
@@ -23,7 +24,6 @@ use std::time::Duration;
 use games::Game;
 use serde::Serialize;
 use settings::{Hotkeys, Settings};
-use tauri::menu::{CheckMenuItem, CheckMenuItemBuilder, MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_autostart::ManagerExt as _;
@@ -79,9 +79,6 @@ struct AppState {
     /// When the last Save Clip was pressed: the saved clip ends there.
     last_save: Mutex<Option<std::time::SystemTime>>,
     thumbs_running: AtomicBool,
-    pause_item: CheckMenuItem<tauri::Wry>,
-    desktop_item: CheckMenuItem<tauri::Wry>,
-    save_item: tauri::menu::MenuItem<tauri::Wry>,
     /// Live audio volumes, shared with every engine this app starts.
     system_gain: Gain,
     mic_gain: Gain,
@@ -420,7 +417,6 @@ fn set_paused(app: &AppHandle, paused: bool) {
         let want = wanted_source(app);
         switch_to(app, want);
     }
-    let _ = state(app).pause_item.set_checked(paused);
 }
 
 fn set_desktop_clipping(app: &AppHandle, on: bool) {
@@ -428,7 +424,6 @@ fn set_desktop_clipping(app: &AppHandle, on: bool) {
     let mut settings = st.settings.lock().unwrap();
     settings.desktop_clipping = on;
     let _ = settings.save(&st.settings_path);
-    let _ = st.desktop_item.set_checked(on);
     // The game watcher picks up the change within a couple of seconds.
 }
 
@@ -653,6 +648,21 @@ fn close_toast(app: AppHandle) {
     toast::close(&app);
 }
 
+/// A choice in the tray menu. Switches keep the menu open; everything else closes it.
+#[tauri::command]
+fn tray_action(app: AppHandle, action: String) {
+    match action.as_str() {
+        "pause" | "desktop_clipping" => return run_action(&app, &action),
+        "quit" => {
+            stop_engine(&app); // deletes the segment folder before exit
+            app.exit(0);
+        }
+        "save_clip" | "screenshot" | "open_app" => run_action(&app, &action),
+        _ => {}
+    }
+    tray_menu::close(&app);
+}
+
 #[tauri::command]
 fn toggle_recording(app: AppHandle) {
     run_action(&app, "record");
@@ -727,7 +737,6 @@ fn set_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
     }
     let old = std::mem::replace(&mut *st.settings.lock().unwrap(), settings.clone());
     settings.save(&st.settings_path).map_err(|e| e.to_string())?;
-    let _ = st.desktop_item.set_checked(settings.desktop_clipping);
     allow_assets(&app);
     apply_gains(&app);
     check_storage(&app);
@@ -857,8 +866,6 @@ fn register_hotkeys(app: &AppHandle) {
             eprintln!("could not register {combo}: {e}");
         }
     }
-    let label = if hk.save_clip.is_empty() { "Save Clip".to_string() } else { format!("Save Clip\t{}", pretty_combo(&hk.save_clip)) };
-    let _ = state(app).save_item.set_text(label);
 }
 
 #[derive(Serialize)]
@@ -935,16 +942,6 @@ fn main() {
                 let _ = settings.save(&settings_path);
             }
 
-            let save = MenuItemBuilder::with_id("save", "Save Clip").build(app)?;
-            let pause = CheckMenuItemBuilder::with_id("pause", "Pause Buffer").build(app)?;
-            let desktop = CheckMenuItemBuilder::with_id("desktop", "Desktop Clipping").checked(settings.desktop_clipping).build(app)?;
-            let autostart = CheckMenuItemBuilder::with_id("autostart", "Start With Windows")
-                .checked(app.autolaunch().is_enabled().unwrap_or(false))
-                .build(app)?;
-            let open = MenuItemBuilder::with_id("open", "Open UniClip").build(app)?;
-            let quit = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
-            let menu = MenuBuilder::new(app).items(&[&save, &pause, &desktop]).separator().items(&[&autostart, &open]).separator().item(&quit).build()?;
-
             app.manage(AppState {
                 engine: Mutex::new(None),
                 source: Mutex::new(Source::Nothing),
@@ -957,9 +954,6 @@ fn main() {
                 pending_open: Mutex::new(None),
                 meta: meta::Meta::load(app.path().app_data_dir()?.join("library.json")),
                 thumbs_running: AtomicBool::new(false),
-                pause_item: pause.clone(),
-                desktop_item: desktop.clone(),
-                save_item: save.clone(),
                 system_gain: Default::default(),
                 mic_gain: Default::default(),
                 discord_gain: Default::default(),
@@ -969,38 +963,14 @@ fn main() {
             std::thread::spawn(move || check_storage(&h));
             allow_assets(&handle);
 
-            let autostart_item = autostart.clone();
             TrayIconBuilder::with_id("main")
                 .icon(tauri::image::Image::from_bytes(include_bytes!("../../../../docs/design/icons/png/uniclip-32.png"))?)
                 .tooltip("UniClip")
-                .menu(&menu)
-                .show_menu_on_left_click(false)
-                .on_menu_event(move |app, event| match event.id.as_ref() {
-                    "save" => save_now(app),
-                    "pause" => {
-                        let paused = state(app).status.lock().unwrap().paused;
-                        set_paused(app, !paused);
-                    }
-                    "desktop" => {
-                        let on = !state(app).settings.lock().unwrap().desktop_clipping;
-                        set_desktop_clipping(app, on);
-                    }
-                    "autostart" => {
-                        let al = app.autolaunch();
-                        let on = al.is_enabled().unwrap_or(false);
-                        let _ = if on { al.disable() } else { al.enable() };
-                        let _ = autostart_item.set_checked(al.is_enabled().unwrap_or(false));
-                    }
-                    "open" => open_window(app),
-                    "quit" => {
-                        stop_engine(app); // deletes the segment folder before exit
-                        app.exit(0);
-                    }
-                    _ => {}
-                })
                 .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-                        open_window(tray.app_handle());
+                    match event {
+                        TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => open_window(tray.app_handle()),
+                        TrayIconEvent::Click { button: MouseButton::Right, button_state: MouseButtonState::Up, position, .. } => tray_menu::show(tray.app_handle(), position),
+                        _ => {}
                     }
                 })
                 .build(app)?;
@@ -1031,6 +1001,7 @@ fn main() {
             set_clip_game,
             open_game_folder,
             toggle_recording,
+            tray_action,
             open_in_app,
             take_pending_open,
             close_toast,
