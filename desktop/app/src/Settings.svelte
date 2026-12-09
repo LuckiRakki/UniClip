@@ -29,7 +29,7 @@
         <h2>App</h2>
         <div>
           <div class="row">
-            <div class="what"><span>Start with Windows</span><small>Starts in the tray, with no window open</small></div>
+            <div class="what"><span>Start With Windows</span><small>Starts in the tray, with no window open</small></div>
             <button class="switch" role="switch" aria-label="Start with Windows" aria-checked={autostart} onclick={async () => (autostart = await invoke('set_autostart', { on: !autostart }))}></button>
           </div>
         </div>
@@ -39,11 +39,11 @@
         <h2>Notifications</h2>
         <div>
           <div class="row">
-            <div class="what"><span>Sound when a clip is saved</span><small>A short chime, also while you're in a game</small></div>
+            <div class="what"><span>Sound When a Clip Is Saved</span><small>A short chime, also while you're in a game</small></div>
             <button class="switch" role="switch" aria-label="Sound when a clip is saved" aria-checked={s.save_sound} onclick={() => saveSettings({ save_sound: !s.save_sound })}></button>
           </div>
           <div class="row">
-            <div class="what"><span>"Clipping is on" when a game starts</span><small>A small card over the game for a few seconds. Exclusive fullscreen games get a notification instead.</small></div>
+            <div class="what"><span>"Clipping Is On" When a Game Starts</span><small>A small card over the game for a few seconds. Exclusive fullscreen games get a notification instead.</small></div>
             <button class="switch" role="switch" aria-label="Show Clipping is on when a game starts" aria-checked={s.game_overlay} onclick={() => saveSettings({ game_overlay: !s.game_overlay })}></button>
           </div>
         </div>

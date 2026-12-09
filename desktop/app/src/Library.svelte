@@ -30,9 +30,9 @@
   let sort = $state(0);
 
   const sorts = [
-    ['Newest first', (a, b) => b.modified - a.modified],
-    ['Oldest first', (a, b) => a.modified - b.modified],
-    ['Largest first', (a, b) => b.size - a.size],
+    ['Newest First', (a, b) => b.modified - a.modified],
+    ['Oldest First', (a, b) => a.modified - b.modified],
+    ['Largest First', (a, b) => b.size - a.size],
     ['Game A to Z', (a, b) => a.game.localeCompare(b.game) || b.modified - a.modified],
   ];
 
@@ -72,12 +72,12 @@
 <header class="bar">
   <label class="search" for="lib-search">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-    <input id="lib-search" type="search" placeholder="Search clips and games" bind:value={query} />
+    <input id="lib-search" type="search" placeholder="Search Clips and Games" bind:value={query} />
     <kbd>Ctrl K</kbd>
   </label>
   <span class="grow"></span>
   <button class="ghost" onclick={() => (importing = !importing)} aria-expanded={importing}>Import</button>
-  <button class="ghost" onclick={() => invoke('open_clips_folder')}>Open folder</button>
+  <button class="ghost" onclick={() => invoke('open_clips_folder')}>Open Folder</button>
 </header>
 
 <div class="page">
@@ -87,13 +87,13 @@
       <span class="sub">{clips.length} {clips.length === 1 ? 'item' : 'items'} · {formatSize(total)}</span>
     </div>
     <select class="ghost" bind:value={game} aria-label="Game">
-      <option value="">All games</option>
+      <option value="">All Games</option>
       {#each games as [name, count] (name)}
         <option value={name}>{name} ({count})</option>
       {/each}
     </select>
     {#if game && game !== 'Desktop' && renaming === null}
-      <button class="ghost" onclick={() => (renaming = game)}>Rename game</button>
+      <button class="ghost" onclick={() => (renaming = game)}>Rename Game</button>
     {/if}
     <button class="ghost" onclick={() => (sort = (sort + 1) % sorts.length)} aria-label="Sort: {sorts[sort][0]}, click to change">{sorts[sort][0]}</button>
   </div>
@@ -124,7 +124,7 @@
 
   {#if clips.length === 0}
     <div class="empty">
-      <p class="big">Press {saveKey || 'your Save clip hotkey'} in a game to save your first clip</p>
+      <p class="big">Press {saveKey || 'your Save Clip hotkey'} in a game to save your first clip</p>
       <p>
         {#if status?.running}The replay buffer is running on {status.source}.
         {:else if status?.paused}The replay buffer is paused.
@@ -132,7 +132,7 @@
       </p>
     </div>
   {:else if shown.length === 0}
-    <div class="empty"><p>No clips match.</p></div>
+    <div class="empty"><p>No Clips Match</p></div>
   {:else}
     <ul class="grid">
       {#each shown as clip (clip.path)}
@@ -140,7 +140,7 @@
           <div class="thumb">
             {#if clip.thumb}<img src={convertFileSrc(clip.thumb)} alt="" loading="lazy" />{/if}
             <button class="open" onclick={() => invoke('open_clip', { path: clip.path })} aria-label="Play {clip.title}"></button>
-            <button class="folder" onclick={() => invoke('show_clip', { path: clip.path })} aria-label="Show {clip.title} in folder" title="Show in folder">
+            <button class="folder" onclick={() => invoke('show_clip', { path: clip.path })} aria-label="Show {clip.title} in folder" title="Show in Folder">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h7l2 2h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" /></svg>
             </button>
             {#if clip.duration}<span class="dur">{formatDuration(clip.duration)}</span>{/if}

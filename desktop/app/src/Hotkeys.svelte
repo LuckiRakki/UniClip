@@ -4,12 +4,12 @@
   let { onchanged } = $props();
 
   const names = {
-    save_clip: ['Save clip', 'Saves the last part of the replay buffer.'],
+    save_clip: ['Save Clip', 'Saves the last part of the replay buffer.'],
     screenshot: ['Screenshot', 'Full-size PNG of what UniClip is capturing.'],
     open_app: ['Open UniClip', 'Opens this window from anywhere.'],
-    pause: ['Pause or resume buffer', 'Stops capture until you press it again.'],
-    desktop_clipping: ['Desktop clipping on or off', 'Records the desktop when no game is running.'],
-    mute_mic: ['Mute mic in clips', 'Silences your mic track. Does not affect voice chat.'],
+    pause: ['Pause or Resume Buffer', 'Stops capture until you press it again.'],
+    desktop_clipping: ['Desktop Clipping On or Off', 'Records the desktop when no game is running.'],
+    mute_mic: ['Mute Mic in Clips', 'Silences your mic track. Does not affect voice chat.'],
   };
   const modifiers = new Set(['Control', 'Shift', 'Alt', 'Meta', 'AltGraph']);
 
@@ -81,7 +81,7 @@
           <button class="small" onclick={() => finish(row.action, '')} aria-label="Clear hotkey for {names[row.action][0]}">Clear</button>
         {/if}
         <button class="bind" class:recording={recording === row.action} class:unset={!row.combo} onclick={() => startRecording(row.action)} aria-label="Change hotkey for {names[row.action][0]}, now {row.label || 'not set'}">
-          {#if recording === row.action}Press keys…{:else if row.combo}{row.label}{:else}Not set{/if}
+          {#if recording === row.action}Press Keys…{:else if row.combo}{row.label}{:else}Not Set{/if}
         </button>
       </div>
     {/each}

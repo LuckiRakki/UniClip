@@ -1,11 +1,11 @@
 <script>
-  // Capture & hotkeys (mockup: Capture.dc.html): buffer, quality, audio and desktop clipping on the
+  // Capture & Hotkeys (mockup: Capture.dc.html): buffer, quality, audio and desktop clipping on the
   // left, hotkeys and storage on the right.
   import { invoke } from '@tauri-apps/api/core';
   import Hotkeys from './Hotkeys.svelte';
   import { settings, loadSettings, saveSettings } from './settings.svelte.js';
 
-  let { status, onchanged, title = 'Capture & hotkeys', sub = 'Changes apply right away. The buffer restarts when capture settings change.' } = $props();
+  let { status, onchanged, title = 'Capture & Hotkeys', sub = 'Changes apply right away. The buffer restarts when capture settings change.' } = $props();
 
   const presets = [
     { id: 'light', label: 'Light', sub: '30 fps · 10 Mbps', fps: 30, mbps: 10 },
@@ -46,7 +46,7 @@
     {#if status}
       <div class="pill">
         <span class="dot" class:on={status.running}></span>
-        {status.running ? `Clipping ${status.source}` : status.paused ? 'Paused' : 'Waiting for a game'}
+        {status.running ? `Clipping ${status.source}` : status.paused ? 'Paused' : 'Waiting For a Game'}
       </div>
     {/if}
   </div>
@@ -57,7 +57,7 @@
       <div class="col">
         <section class="panel">
           <div>
-            <h2>Replay buffer</h2>
+            <h2>Replay Buffer</h2>
             <span class="hint">Always keeps the last moments so a hotkey can save them.</span>
           </div>
           <div class="group">
@@ -69,13 +69,13 @@
             </div>
           </div>
           <div class="group">
-            <span class="field-label" id="mode-label">Keep the buffer in</span>
+            <span class="field-label" id="mode-label">Keep the Buffer In</span>
             <div class="options" style="--n: 2" role="radiogroup" aria-labelledby="mode-label">
               <button class="tall" role="radio" aria-checked={s.buffer_mode === 'disk'} onclick={() => saveSettings({ buffer_mode: 'disk' })}>
-                <b>Disk</b><small>Low RAM · recommended</small>
+                <b>Disk</b><small>Low RAM · Recommended</small>
               </button>
               <button class="tall" role="radio" aria-checked={s.buffer_mode === 'ram'} onclick={() => saveSettings({ buffer_mode: 'ram' })}>
-                <b>RAM</b><small>No disk writes · for slow drives</small>
+                <b>RAM</b><small>No Disk Writes · For Slow Drives</small>
               </button>
             </div>
             <div class="note">
@@ -86,7 +86,7 @@
         </section>
 
         <section class="panel">
-          <h2>Video quality</h2>
+          <h2>Video Quality</h2>
           <div class="options" style="--n: 3" role="radiogroup" aria-label="Quality preset">
             {#each presets as p (p.id)}
               <button class="tall" role="radio" aria-checked={s.fps === p.fps && s.mbps === p.mbps} onclick={() => saveSettings({ fps: p.fps, mbps: p.mbps })}>
@@ -138,29 +138,29 @@
 
         <section class="panel">
           <div>
-            <h2>Desktop clipping</h2>
+            <h2>Desktop Clipping</h2>
             <span class="hint">Records your main monitor when no game is running, so anything on screen can end up in a clip.</span>
           </div>
           <div class="row">
             <div class="what">
-              <span>Clip the desktop</span>
+              <span>Clip the Desktop</span>
               {#if s.buffer_mode === 'disk'}<small>Writes about {Math.round((s.mbps * 3600) / 8 / 1000)} GB an hour in Disk mode</small>{/if}
             </div>
-            <button class="switch" role="switch" aria-label="Clip the desktop" aria-checked={s.desktop_clipping} onclick={() => saveSettings({ desktop_clipping: !s.desktop_clipping })}></button>
+            <button class="switch" role="switch" aria-label="Clip the Desktop" aria-checked={s.desktop_clipping} onclick={() => saveSettings({ desktop_clipping: !s.desktop_clipping })}></button>
           </div>
         </section>
 
         <section class="panel">
           <h2>Storage</h2>
           <div class="row">
-            <div class="what"><span class="path" title={s.clips_dir}>{s.clips_dir}</span><small>One folder per game</small></div>
+            <div class="what"><span class="path" title={s.clips_dir}>{s.clips_dir}</span><small>One Folder Per Game</small></div>
             <button class="ghost" onclick={changeFolder}>Change</button>
           </div>
           <label class="row">
-            <span class="what"><span>Size limit</span><small>Warns when clips go over it. Nothing is deleted.</small></span>
+            <span class="what"><span>Size Limit</span><small>Warns when clips go over it. Nothing is deleted.</small></span>
             <select value={s.storage_cap_gb} onchange={(e) => saveSettings({ storage_cap_gb: +e.currentTarget.value })}>
               {#each [0, 50, 100, 250, 500, 1000, 2000] as gb (gb)}
-                <option value={gb}>{gb === 0 ? 'No limit' : gb < 1000 ? `${gb} GB` : `${gb / 1000} TB`}</option>
+                <option value={gb}>{gb === 0 ? 'No Limit' : gb < 1000 ? `${gb} GB` : `${gb / 1000} TB`}</option>
               {/each}
             </select>
           </label>
