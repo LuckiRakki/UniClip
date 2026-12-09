@@ -29,6 +29,8 @@ pub struct Settings {
     pub hotkeys: Hotkeys,
     /// Play a short chime when a clip is saved.
     pub save_sound: bool,
+    /// Show "Clipping is on" over a game when its buffer starts.
+    pub game_overlay: bool,
     /// User renames: detected game name (or its folder name) to the name the user picked.
     pub game_names: BTreeMap<String, String>,
 }
@@ -95,6 +97,7 @@ impl Default for Settings {
             mic_volume: 100,
             hotkeys: Hotkeys::default(),
             save_sound: true,
+            game_overlay: true,
             game_names: BTreeMap::new(),
         }
     }

@@ -4,5 +4,7 @@ import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/space-grotesk/wght.css';
 import './theme.css';
 import App from './App.svelte';
+import Overlay from './Overlay.svelte';
 
-mount(App, { target: document.getElementById('app') });
+const overlay = location.hash.startsWith('#overlay');
+mount(overlay ? Overlay : App, { target: document.getElementById('app') });
