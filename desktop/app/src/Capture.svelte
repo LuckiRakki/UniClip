@@ -94,6 +94,19 @@
               </button>
             {/each}
           </div>
+          <div class="selects">
+            <label class="group">
+              <span class="field-label">Frame Rate</span>
+              <select value={s.fps} onchange={(e) => saveSettings({ fps: +e.currentTarget.value })}>
+                {#each [30, 60, 120] as f (f)}<option value={f}>{f} fps</option>{/each}
+              </select>
+            </label>
+            <label class="group">
+              <span class="field-label">Bitrate</span>
+              <select value={s.mbps} onchange={(e) => saveSettings({ mbps: +e.currentTarget.value })}>
+                {#each [6, 10, 15, 20, 30, 40, 60, 80] as m (m)}<option value={m}>{m} Mbps</option>{/each}
+              </select>
+            </label>
           <label class="group">
             <span class="field-label">Encoder</span>
             <select value={s.encoder} onchange={(e) => saveSettings({ encoder: e.currentTarget.value })}>
@@ -102,6 +115,7 @@
               <option value="h264_nvenc">NVENC (NVIDIA GPU)</option>
             </select>
           </label>
+          </div>
           <div class="note"><span>Each saved clip of this length, at the game's own resolution</span><b>{clipMb} MB</b></div>
         </section>
 
@@ -139,7 +153,7 @@
         <section class="panel">
           <div>
             <h2>Desktop Clipping</h2>
-            <span class="hint">Records your main monitor when no game is running, so anything on screen can end up in a clip.</span>
+            <span class="hint">Records a monitor when no game is running, so anything on screen can end up in a clip.</span>
           </div>
           <div class="row">
             <div class="what">
@@ -148,6 +162,13 @@
             </div>
             <button class="switch" role="switch" aria-label="Clip the Desktop" aria-checked={s.desktop_clipping} onclick={() => saveSettings({ desktop_clipping: !s.desktop_clipping })}></button>
           </div>
+          <label class="group">
+            <span class="field-label">Monitor</span>
+            <select value={s.desktop_monitor} onchange={(e) => saveSettings({ desktop_monitor: e.currentTarget.value })}>
+              <option value="main">Main Monitor</option>
+              <option value="mouse">Monitor Under the Mouse</option>
+            </select>
+          </label>
         </section>
 
         <section class="panel">
@@ -242,5 +263,10 @@
   .error {
     margin: 0;
     color: var(--accent);
+  }
+  .selects {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.4fr;
+    gap: 12px;
   }
 </style>
