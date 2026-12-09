@@ -8,9 +8,10 @@
   let { status, onchanged, title = 'Capture & Hotkeys', sub = 'Changes apply right away. The buffer restarts when capture settings change.' } = $props();
 
   const presets = [
-    { id: 'light', label: 'Light', sub: '30 fps · 10 Mbps', fps: 30, mbps: 10 },
-    { id: 'balanced', label: 'Balanced', sub: '60 fps · 20 Mbps', fps: 60, mbps: 20 },
-    { id: 'high', label: 'High', sub: '60 fps · 40 Mbps', fps: 60, mbps: 40 },
+    // As in the mockup: each preset sets resolution, frame rate and bitrate.
+    { id: 'light', label: 'Light', sub: '1080p30 · 10 Mbps', max_height: 1080, fps: 30, mbps: 10 },
+    { id: 'balanced', label: 'Balanced', sub: '1080p60 · 20 Mbps', max_height: 1080, fps: 60, mbps: 20 },
+    { id: 'high', label: 'High', sub: '1440p60 · 40 Mbps', max_height: 1440, fps: 60, mbps: 40 },
   ];
   const lengths = [15, 30, 60, 120, 300];
   const audioSources = [
@@ -89,7 +90,7 @@
           <h2>Video Quality</h2>
           <div class="options" style="--n: 3" role="radiogroup" aria-label="Quality preset">
             {#each presets as p (p.id)}
-              <button class="tall" role="radio" aria-checked={s.fps === p.fps && s.mbps === p.mbps} onclick={() => saveSettings({ fps: p.fps, mbps: p.mbps })}>
+              <button class="tall" role="radio" aria-checked={s.max_height === p.max_height && s.fps === p.fps && s.mbps === p.mbps} onclick={() => saveSettings({ max_height: p.max_height, fps: p.fps, mbps: p.mbps })}>
                 <b>{p.label}</b><small>{p.sub}</small>
               </button>
             {/each}
