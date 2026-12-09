@@ -5,9 +5,9 @@
   import Settings from './Settings.svelte';
   import Capture from './Capture.svelte';
   import MedalImport from './MedalImport.svelte';
-  import { gameIcon, gameAbbr } from './games.js';
+  import GameIcon from './GameIcon.svelte';
   import { formatSize } from './format.js';
-  import { settings, loadSettings, saveSettings } from './settings.svelte.js';
+  import { settings, loadSettings, saveSettings, loadIcons } from './settings.svelte.js';
 
   let status = $state(null);
   let page = $state('library');
@@ -23,6 +23,7 @@
 
   async function loadClips() {
     clips = await invoke('list_clips');
+    loadIcons();
   }
 
   $effect(() => {
@@ -105,7 +106,7 @@
         <span class="heading">Games</span>
         {#each topGames as [name, n] (name)}
           <div class="gamelink">
-            <span class="gicon" style="background: {gameIcon(name)}" aria-hidden="true">{gameAbbr(name)}</span>
+            <GameIcon game={name} />
             <span class="grow ellipsis">{name}</span><span class="count">{n}</span>
           </div>
         {/each}
@@ -297,16 +298,6 @@
   .count {
     font-size: 12px;
     color: var(--text-dim);
-  }
-  .gicon {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    border-radius: 5px;
-    font: 700 9px var(--font-ui);
-    display: grid;
-    place-items: center;
-    color: #fff;
   }
   footer {
     margin-top: auto;

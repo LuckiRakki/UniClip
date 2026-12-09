@@ -15,6 +15,7 @@ pub struct Game {
     pub key: String,
     pub pid: u32,
     pub hwnd: isize,
+    pub exe: String,
 }
 
 /// Executables whose install folder doesn't give a good name, or that live outside game folders.
@@ -127,7 +128,7 @@ pub fn foreground_game() -> Option<Game> {
         let exe = exe_path(pid)?;
         let key = game_name(&exe)?;
         let name = store_name(&exe, &key).unwrap_or_else(|| key.clone());
-        Some(Game { name, key, pid, hwnd: hwnd.0 as isize })
+        Some(Game { name, key, pid, hwnd: hwnd.0 as isize, exe })
     }
 }
 
@@ -152,6 +153,18 @@ pub fn folder_name(name: &str) -> String {
     let cleaned = cleaned.trim_end_matches(['.', ' ']).to_string();
     let reserved = ["CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "LPT1", "LPT2", "LPT3"];
     if cleaned.is_empty() || reserved.contains(&cleaned.to_uppercase().as_str()) { "Other".into() } else { cleaned }
+}
+
+#[cfg(test)]
+mod icon_tests {
+    #[test]
+    fn saves_exe_icon() {
+        let out = std::env::temp_dir().join("uniclip-icon-test.png");
+        super::save_icon(r"C:\Windows\explorer.exe", &out).unwrap();
+        let bytes = std::fs::read(&out).unwrap();
+        let _ = std::fs::remove_file(&out);
+        assert!(bytes.starts_with(&[0x89, b'P', b'N', b'G']));
+    }
 }
 
 #[cfg(test)]
@@ -185,4 +198,48 @@ mod tests {
         assert_eq!(folder_name("con"), "Other");
         assert_eq!(folder_name("  ...  "), "Other");
     }
+}
+
+/// Saves the exe's main icon as a 64x64 PNG with transparency.
+pub fn save_icon(exe: &str, out: &std::path::Path) -> Result<(), String> {
+    use windows::Win32::Graphics::Gdi::{BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDIBits};
+    use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO, PrivateExtractIconsW};
+    const S: u32 = 64;
+    let mut path = [0u16; 260];
+    for (d, c) in path.iter_mut().zip(exe.encode_utf16().take(259)) {
+        *d = c;
+    }
+    let mut pixels = vec![0u8; (S * S * 4) as usize];
+    unsafe {
+        let mut icon = [HICON::default()];
+        if PrivateExtractIconsW(&path, 0, S as i32, S as i32, Some(&mut icon), None, 0) != 1 || icon[0].is_invalid() {
+            return Err("no icon".into());
+        }
+        let mut info = ICONINFO::default();
+        let got = GetIconInfo(icon[0], &mut info);
+        let _ = DestroyIcon(icon[0]);
+        got.map_err(|e| e.to_string())?;
+        let dc = CreateCompatibleDC(None);
+        let mut bmi = BITMAPINFO::default();
+        bmi.bmiHeader = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: S as i32, biHeight: -(S as i32), biPlanes: 1, biBitCount: 32, biCompression: BI_RGB.0, ..Default::default() };
+        let rows = GetDIBits(dc, info.hbmColor, 0, S, Some(pixels.as_mut_ptr().cast()), &mut bmi, DIB_RGB_COLORS);
+        let _ = DeleteDC(dc);
+        let _ = DeleteObject(info.hbmColor.into());
+        let _ = DeleteObject(info.hbmMask.into());
+        if rows != S as i32 {
+            return Err("icon has no color bitmap".into());
+        }
+    }
+    // BGRA to RGBA. shortcut: old icons without alpha come out opaque (their mask is ignored).
+    let has_alpha = pixels.chunks(4).any(|p| p[3] != 0);
+    for p in pixels.chunks_mut(4) {
+        p.swap(0, 2);
+        if !has_alpha {
+            p[3] = 255;
+        }
+    }
+    let file = std::fs::File::create(out).map_err(|e| e.to_string())?;
+    let mut enc = png::Encoder::new(std::io::BufWriter::new(file), S, S);
+    enc.set_color(png::ColorType::Rgba);
+    enc.write_header().and_then(|mut w| w.write_image_data(&pixels)).map_err(|e| e.to_string())
 }

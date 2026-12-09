@@ -19,3 +19,10 @@ export async function saveSettings(change) {
     return false;
   }
 }
+
+// Game folder name to its icon file (see game_icons in main.rs).
+export const icons = $state({ map: {} });
+
+export async function loadIcons() {
+  icons.map = await invoke('game_icons');
+}
