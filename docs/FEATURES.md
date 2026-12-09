@@ -18,7 +18,7 @@ _Started 8 Dec 2026 from ROADMAP.md and design/UniClip-UX-spec.md. This file is 
 | Hardware encoding (NVENC, AMF, Quick Sync), zero-copy GPU path, capture FPS capped to clip FPS | P0 |
 | Replay buffer, Disk mode (default): 2 s segments on disk, small RAM write queue, "drive can't keep up" warning | P0 build, P1 setting |
 | Replay buffer, RAM mode (optional): in-memory ring, memory estimate and live usage shown, warning if too big | P0 build, P1 setting |
-| Buffer length, resolution, FPS, bitrate, encoder settings; Light / Balanced (20 Mbps) / High presets | P1 |
+| Buffer length, resolution, FPS, bitrate, encoder settings; Light (1080p30, 10 Mbps, the default) / Balanced (1080p60, 20 Mbps) / High (1440p60, 40 Mbps) presets | P1 |
 | Audio: game and mic on separate tracks (per-app audio optional) | P1 |
 | Game detection and auto-naming (`Game - date time.mp4`), saved into a folder per game (see Lucki's additions) | P1 |
 | Clip-saved notification and sound (no in-game overlay by default) | P1 |

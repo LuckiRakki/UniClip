@@ -107,9 +107,10 @@ impl Default for Settings {
         Self {
             buffer_mode: "disk".into(),
             clip_secs: 30,
-            fps: 60,
-            mbps: 20, // Balanced preset
-            max_height: 0,
+            // Light preset (Lucki's call): 1080p, 30 fps, 10 Mbps.
+            fps: 30,
+            mbps: 10,
+            max_height: 1080,
             desktop_monitor: "main".into(),
             encoder: "auto".into(),
             clips_dir: PathBuf::from(std::env::var("USERPROFILE").unwrap_or_default()).join("Videos").join("UniClip"),
