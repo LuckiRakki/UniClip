@@ -242,6 +242,7 @@ Rough sizes assume one developer working part-time. Treat them as relative effor
   - Out of scope: clips that exist only on Medal's cloud. UniClip doesn't use Medal's private API; the importer tells people to download those from Medal first. Say "Import from Medal" in plain text, with no Medal logo.
 - Game detection and auto-naming (`Game - 2026-12-08 15-30-12.mp4`).
 - **Game folders** (details in FEATURES.md): clips and screenshots save to `Clips\<Game>\`, desktop clips to `Clips\Desktop`, unknown apps to `Clips\Other`. Names are cleaned up for Windows. Unknown games can be named in one click from the clip ("This is <Game>"), which moves it.
+- **Game name fixer** (details in FEATURES.md): proper titles instead of exe or folder names ("GarrysMod" becomes "Garry's Mod"). Looked up locally from Steam, Epic and Xbox install data and a built-in list, with a manual rename as the fallback.
 - **Game icons, all local:** taken from the game's .exe when it's detected, or from Steam's locally cached library art, and cached as small PNGs. Custom image override. No online lookups by default.
 - Local library: grid view, thumbnails, play, delete, open folder.
 - Game filter and sort in the Library showing icon, name and clip count, and a game icon next to the game name on each clip card.

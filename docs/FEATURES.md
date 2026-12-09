@@ -117,6 +117,7 @@ _New items go here with a suggested phase and any knock-on effects. "Suggested" 
 | **Import from Medal**: one click to bring an existing Medal library into UniClip | 8 Dec | P1 (basic import + wizard step); P2 (titles, favorites if readable) | Yes, new P1 item and wizard step | Yes, new wizard step and a button in Library / Settings | See "Medal import" below. |
 | **Desktop clipping toggle**: clip your desktop and non-game apps, not just games | 8 Dec | P1 | Yes, new P1 item; replaces the separate "pause buffer when no game is running" option | Yes, new switch in Capture & hotkeys and the tray menu | See "Desktop clipping" below. |
 | **Game folders and game view**: clips saved in a folder per game, library sorted and filtered by game with its icon | 8 Dec | P1 (folders, game filter with icons); P2 (Games view, rename/merge, custom icons) | Yes, extends P1 game detection | Yes, game list with icons in the sidebar or Library, game icon on cards | See "Game folders" below. |
+| **Game name fixer**: show the real game title, not the exe or folder name ("GarrysMod" becomes "Garry's Mod") | 8 Dec | P1 (local lookups, rename); P2 (rename/merge in the Games view) | Yes, extends P1 game detection | Small: a Rename option on the game filter and clip | See "Game name fixer" below. |
 | **Orbit**: a new first tab above Library, a 3D space "clip galaxy" you fly around; hover a clip to expand and play it | 8 Dec | P2 (after the hover-preview sprites); polish and more shapes in P5 | Yes, new P2 item | Yes, new start tab, sidebar entry above Library, settings toggle | See "Orbit" below. |
 | **Clip Carousel** at the top of Library: featured clips of the week or month, each plays its highlight then moves on | 8 Dec | P2 (with markers and hover previews) | Yes, new P2 item | Yes, new Library header component, settings | See "Clip Carousel" below. |
 | **Idea: voice recognition ("who's talking")**: name each voice once, then their face shows whenever they talk in a clip | 8 Dec | Idea, after v1.0 (P5+). Prep in P1: voice chat on its own audio track. Discord login (`identify`) could land with Rich Presence in P4 | Not yet; one small P1 prep item | Yes, later: faces on the timeline and player, a People page, Discord bot setup in Server settings, a member picker | See "Voice recognition" below. |
@@ -180,6 +181,14 @@ Goal: like Medal, every clip lands in a folder named after its game, and the app
 - **Tidy-up (P2):** rename a game or merge two (e.g. "VALORANT" and "Valorant"), which moves the files. Change a clip's game.
 - **Works with imports:** Medal imports keep their game folder name, and Xbox imports use the game name from OpenXBL, so everything lands under the same game.
 - **Server (P3):** the server uses the same game names and icons (uploaded with the clip) so the web library groups the same way.
+
+### Game name fixer (added 8 Dec 2026)
+Lucki's test showed Garry's Mod clips filed as "GarrysMod", because the name came from the install folder.
+
+- **Local lookups first, in this order:** Steam's `appmanifest_*.acf` files (the `name` for the game's install folder), Epic's launcher manifests (`DisplayName`), Xbox/Microsoft Store package display names, the exe's own product name, then the built-in list. No online lookups by default.
+- **Manual rename** as the fallback: rename a game from the Library's game filter or from a clip ("This is <Game>"). The fix is remembered per exe, so later clips land in the right folder, and existing clips move to the renamed folder.
+- **Existing folders:** when a better name is found for a game that already has a folder, move its clips to the new folder once (same as a rename).
+- Feeds the folder name, the clip file name, the Library filter and, later, the server and Discord status.
 
 ### Desktop clipping (added 8 Dec 2026)
 Goal: clip anything on screen, not only games, with one switch to turn it on or off.

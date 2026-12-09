@@ -109,9 +109,14 @@
 
     <section>
       <h2>Audio</h2>
-      <p class="hint">Each source is saved on its own track, so you can mix them in an editor.</p>
+      <p class="hint">Clips get one track with everything mixed (what video players play), plus each source on its own track for editors.</p>
       {@render toggle('Game and system sound', s.system_audio, () => save({ system_audio: !s.system_audio }))}
       {@render toggle('Microphone', s.mic, () => save({ mic: !s.mic }))}
+    </section>
+
+    <section>
+      <h2>Notifications</h2>
+      {@render toggle('Play a sound when a clip is saved', s.save_sound, () => save({ save_sound: !s.save_sound }))}
     </section>
 
     <section>

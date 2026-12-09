@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Audio capture: WASAPI shared mode (loopback for game/system sound, the default mic for voice),
-//! encoded to AAC on its own thread. Each source becomes its own track in the clip.
+//! encoded to AAC on its own thread. Each source becomes its own track in the clip; with more than
+//! one source, a [`Mixer`] adds a track of all of them together, which is what video players play.
 
 use std::ffi::CString;
 use std::ptr::null_mut;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Sender, sync_channel};
+use std::collections::VecDeque;
+use std::sync::mpsc::{Receiver, Sender, sync_channel};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -24,6 +26,9 @@ const BITRATE: i64 = 160_000;
 /// A gap this long (no data from the device) is filled with silence so audio stays in sync.
 const GAP: i64 = RATE as i64 / 20;
 
+/// Raw samples for the mixer: (input index, position in samples since t0, interleaved stereo).
+pub type Chunk = (usize, i64, Vec<f32>);
+
 #[derive(Clone, Copy, Debug)]
 pub enum Source {
     /// Everything the default speakers play (game, voice chat, music).
@@ -39,7 +44,8 @@ pub struct Audio {
 
 impl Audio {
     /// Starts capturing `source` as track `stream`; packets carry pts in samples since `t0`.
-    pub fn start(source: Source, stream: u8, t0: Instant, out: Sender<Pkt>) -> Result<Audio, String> {
+    /// `tap` also sends the raw samples to a [`Mixer`] as input `.0`.
+    pub fn start(source: Source, stream: u8, t0: Instant, out: Sender<Pkt>, tap: Option<(usize, Sender<Chunk>)>) -> Result<Audio, String> {
         let stop = Arc::new(AtomicBool::new(false));
         let st = stop.clone();
         let (ready_tx, ready_rx) = sync_channel::<Result<Track, String>>(1);
@@ -49,7 +55,7 @@ impl Audio {
                 unsafe {
                     let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
                 }
-                let r = run(source, stream, t0, &out, &st, &ready_tx);
+                let r = run(source, stream, t0, &out, &st, &ready_tx, tap);
                 if let Err(e) = r {
                     let _ = ready_tx.try_send(Err(e));
                 }
@@ -85,7 +91,7 @@ fn qpc_secs() -> f64 {
     c as f64 / f as f64
 }
 
-fn run(source: Source, stream: u8, t0: Instant, out: &Sender<Pkt>, stop: &AtomicBool, ready: &std::sync::mpsc::SyncSender<Result<Track, String>>) -> Result<(), String> {
+fn run(source: Source, stream: u8, t0: Instant, out: &Sender<Pkt>, stop: &AtomicBool, ready: &std::sync::mpsc::SyncSender<Result<Track, String>>, tap: Option<(usize, Sender<Chunk>)>) -> Result<(), String> {
     let e = |w: &'static str| move |err: windows::core::Error| format!("{w}: {err}");
     let client: IAudioClient = unsafe {
         let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(e("device list"))?;
@@ -114,7 +120,11 @@ fn run(source: Source, stream: u8, t0: Instant, out: &Sender<Pkt>, stop: &Atomic
         client.Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 10_000_000, 0, &fmt, None).map_err(e("init"))?;
         client.GetService().map_err(e("capture service"))?
     };
-    let mut enc = Aac::new(stream)?;
+    let mut enc = Aac::new(stream, match source {
+        Source::System => "Game and system",
+        Source::Mic => "Microphone",
+    })?;
+    enc.tap = tap;
     unsafe { client.Start().map_err(e("start"))? };
     ready.send(Ok(enc.track())).map_err(|e| e.to_string())?;
 
@@ -164,6 +174,74 @@ fn run(source: Source, stream: u8, t0: Instant, out: &Sender<Pkt>, stop: &Atomic
     Ok(())
 }
 
+/// Sums the sources' raw samples into one more AAC track.
+pub struct Mixer {
+    pub track: Track,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Mixer {
+    /// Mixes `inputs` sources arriving on `rx` into track `stream`. Ends when every source has stopped.
+    pub fn start(stream: u8, inputs: usize, rx: Receiver<Chunk>, out: Sender<Pkt>) -> Result<Mixer, String> {
+        let mut enc = Aac::new(stream, "All audio")?;
+        let track = enc.track();
+        let thread = std::thread::Builder::new()
+            .name("uniclip-audio-mix".into())
+            .spawn(move || {
+                let mut send = |p: Pkt| {
+                    let _ = out.send(p);
+                };
+                let mut bufs = vec![VecDeque::<f32>::new(); inputs];
+                // Position (samples since t0) of each buffer's front; None until its first chunk.
+                let mut pos = vec![None::<i64>; inputs];
+                let mut started = false;
+                let mut mixed = Vec::new();
+                for (i, at, data) in rx {
+                    if pos[i].is_none() {
+                        pos[i] = Some(at);
+                    }
+                    bufs[i].extend(data);
+                    if !started {
+                        let Some(start) = pos.iter().copied().collect::<Option<Vec<_>>>().and_then(|p| p.into_iter().max()) else { continue };
+                        // Drop each source's samples from before the last one started, so they line up.
+                        for (b, p) in bufs.iter_mut().zip(pos.iter_mut()) {
+                            let skip = ((start - p.unwrap()) as usize * CHANNELS).min(b.len());
+                            b.drain(..skip);
+                            *p = Some(start);
+                        }
+                        enc.written = start;
+                        enc.next_pts = start;
+                        started = true;
+                    }
+                    // shortcut: if one source stops early (device unplugged), the mixed track stops too; restart capture to recover.
+                    let n = bufs.iter().map(|b| b.len()).min().unwrap_or(0);
+                    if n == 0 {
+                        continue;
+                    }
+                    mixed.clear();
+                    mixed.extend((0..n).map(|k| bufs.iter().map(|b| b[k]).sum::<f32>().clamp(-1.0, 1.0)));
+                    for b in &mut bufs {
+                        b.drain(..n);
+                    }
+                    if enc.push(&mixed, &mut send).is_err() {
+                        break;
+                    }
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        Ok(Mixer { track, thread: Some(thread) })
+    }
+}
+
+impl Drop for Mixer {
+    fn drop(&mut self) {
+        // The sources must be dropped first: their senders closing is what ends this thread.
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
 /// FFmpeg's native AAC encoder fed with interleaved f32 stereo.
 struct Aac {
     ctx: *mut ff::AVCodecContext,
@@ -176,13 +254,18 @@ struct Aac {
     written: i64,
     /// pts of the next frame sent to the encoder.
     next_pts: i64,
+    tap: Option<(usize, Sender<Chunk>)>,
+    name: &'static str,
 }
 
+// Only ever used by the one thread that owns it.
+unsafe impl Send for Aac {}
+
 impl Aac {
-    fn new(stream: u8) -> Result<Self, String> {
+    fn new(stream: u8, name: &'static str) -> Result<Self, String> {
         unsafe {
-            let name = CString::new("aac").unwrap();
-            let codec = ff::avcodec_find_encoder_by_name(name.as_ptr());
+            let codec_name = CString::new("aac").unwrap();
+            let codec = ff::avcodec_find_encoder_by_name(codec_name.as_ptr());
             if codec.is_null() {
                 return Err("aac encoder not in this FFmpeg build".into());
             }
@@ -205,7 +288,7 @@ impl Aac {
             (*frame).nb_samples = (*ctx).frame_size;
             ff::av_channel_layout_default(&mut (*frame).ch_layout, CHANNELS as i32);
             ff::av_frame_get_buffer(frame, 0);
-            Ok(Aac { ctx, frame, pkt: ff::av_packet_alloc(), stream, pending: Default::default(), written: 0, next_pts: 0 })
+            Ok(Aac { ctx, frame, pkt: ff::av_packet_alloc(), stream, pending: Default::default(), written: 0, next_pts: 0, tap: None, name })
         }
     }
 
@@ -213,6 +296,7 @@ impl Aac {
         unsafe {
             let c = &*self.ctx;
             Track {
+                name: self.name,
                 codec_id: c.codec_id,
                 kind: TrackKind::Audio { sample_rate: RATE, channels: CHANNELS as u32, frame_size: c.frame_size as u32 },
                 time_base: c.time_base,
@@ -227,6 +311,9 @@ impl Aac {
     }
 
     fn push(&mut self, interleaved: &[f32], out: &mut impl FnMut(Pkt)) -> Result<(), String> {
+        if let Some((i, tx)) = &self.tap {
+            let _ = tx.send((*i, self.written, interleaved.to_vec()));
+        }
         for s in interleaved.chunks_exact(CHANNELS) {
             for (c, v) in s.iter().enumerate() {
                 self.pending[c].push(*v);

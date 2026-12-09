@@ -109,6 +109,7 @@ impl Encoder {
         unsafe {
             let c = &*self.ctx;
             Track {
+                name: "Video",
                 codec_id: c.codec_id,
                 kind: TrackKind::Video { width: self.width, height: self.height, fps: self.fps },
                 time_base: c.time_base,

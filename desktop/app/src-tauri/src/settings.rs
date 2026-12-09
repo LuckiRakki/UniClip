@@ -23,6 +23,8 @@ pub struct Settings {
     /// Default microphone on its own track. Off by default: nobody expects their voice in a clip.
     pub mic: bool,
     pub hotkeys: Hotkeys,
+    /// Play a short chime when a clip is saved.
+    pub save_sound: bool,
 }
 
 /// Global hotkeys in the global-shortcut plugin's format ("alt+F10", "ctrl+shift+KeyM"); "" is unbound.
@@ -81,6 +83,7 @@ impl Default for Settings {
             system_audio: true,
             mic: false,
             hotkeys: Hotkeys::default(),
+            save_sound: true,
         }
     }
 }
