@@ -35,6 +35,9 @@ pub struct Clip {
     /// Filled in once the thumbnail exists.
     pub duration: Option<f64>,
     pub thumb: Option<PathBuf>,
+    /// Favorite, tags, collections and markers, from the library file.
+    #[serde(flatten)]
+    pub meta: crate::meta::ClipMeta,
 }
 
 /// One library entry for the file at `p`, or None if it isn't a video or image.
@@ -55,6 +58,7 @@ fn entry(p: PathBuf, game: &str, source: &'static str, thumbs: &Path) -> Option<
         kind: if is_shot { "shot" } else { "clip" },
         source,
         path: p,
+        meta: Default::default(),
     };
     let (png, dur) = cache_paths(thumbs, &clip);
     if is_video && png.exists() {
@@ -92,6 +96,26 @@ pub fn scan(dir: &Path, thumbs: &Path, extra: &[PathBuf]) -> Vec<Clip> {
     }
     clips.sort_by(|a, b| b.modified.cmp(&a.modified));
     clips
+}
+
+/// Sends files to the Recycle Bin, so a mistaken delete can be undone from there.
+pub fn recycle(paths: &[PathBuf]) -> Result<(), String> {
+    use windows::Win32::UI::Shell::{FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, SHFILEOPSTRUCTW, SHFileOperationW};
+    // A list of NUL-terminated paths ending with an extra NUL.
+    let mut from: Vec<u16> = Vec::new();
+    for p in paths {
+        from.extend(p.as_os_str().encode_wide());
+        from.push(0);
+    }
+    from.push(0);
+    let mut op = SHFILEOPSTRUCTW {
+        wFunc: FO_DELETE,
+        pFrom: PCWSTR(from.as_ptr()),
+        fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI).0 as u16,
+        ..Default::default()
+    };
+    let r = unsafe { SHFileOperationW(&mut op) };
+    if r != 0 || op.fAnyOperationsAborted.as_bool() { Err(format!("couldn't move to the Recycle Bin (error {r})")) } else { Ok(()) }
 }
 
 /// Free bytes on the drive holding `dir` (or its nearest existing parent).

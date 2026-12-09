@@ -2,12 +2,80 @@
   // Library (mockup: Library.dc.html). Carousel, stats, selection, sync badges and the other filter
   // chips arrive with their features.
   import { invoke, convertFileSrc } from '@tauri-apps/api/core';
+  import { listen } from '@tauri-apps/api/event';
   import { formatSize, formatDuration, formatDate } from './format.js';
   import GameIcon from './GameIcon.svelte';
   import Spinner from './Spinner.svelte';
   import MedalImport from './MedalImport.svelte';
+  import { SvelteSet } from 'svelte/reactivity';
+  import { onMount } from 'svelte';
 
-  let { clips, loaded = true, status, saveKey, onrenamed, onopen } = $props();
+  // view: 'library', 'favorites' or 'collections'.
+  let { clips, loaded = true, status, saveKey, onrenamed, onopen, view = 'library' } = $props();
+
+  let collections = $state([]);
+  let collection = $state('');
+  const loadCollections = () => invoke('list_collections').then((c) => (collections = c));
+  onMount(loadCollections);
+  let newCollection = $state(null);
+  async function addCollection(e) {
+    e.preventDefault();
+    try {
+      await invoke('new_collection', { name: newCollection });
+      collection = newCollection.trim();
+      newCollection = null;
+      loadCollections();
+    } catch (err) {
+      bulkError = String(err);
+    }
+  }
+  async function removeCollection() {
+    if (!confirm(`Delete the collection "${collection}"? Its clips stay in your library.`)) return;
+    await invoke('delete_collection', { name: collection });
+    collection = '';
+    loadCollections();
+    onrenamed?.();
+  }
+
+  // Multi-select and the selection bar.
+  const selected = new SvelteSet();
+  let bulkError = $state('');
+  let bulkTag = $state(null);
+  let bulkGame = $state(null);
+  let bulkMb = $state(20);
+  let job = $state(null);
+  onMount(() => {
+    const un = listen('export', ({ payload }) => job && (job = { ...job, ...payload }));
+    return () => un.then((f) => f());
+  });
+  const paths = () => [...selected];
+  async function bulk(fn) {
+    bulkError = '';
+    try {
+      await fn();
+      onrenamed?.();
+    } catch (err) {
+      bulkError = String(err);
+    }
+  }
+  const change = (c) => bulk(() => invoke('set_meta', { paths: paths(), change: c }));
+  const allFav = $derived(selected.size > 0 && clips.filter((c) => selected.has(c.path)).every((c) => c.fav));
+  function toggleFav(clip, e) {
+    e.stopPropagation();
+    bulk(() => invoke('set_meta', { paths: [clip.path], change: { fav: !clip.fav } }));
+  }
+  async function del() {
+    const n = selected.size;
+    if (!confirm(`Move ${n} ${n === 1 ? 'item' : 'items'} to the Recycle Bin?`)) return;
+    await bulk(() => invoke('delete_clips', { paths: paths() }));
+    if (!bulkError) selected.clear();
+  }
+  function compress() {
+    const p = clips.filter((c) => selected.has(c.path) && c.kind === 'clip').map((c) => c.path);
+    if (!p.length) return (bulkError = 'Pick at least one clip (screenshots are not compressed).');
+    job = { progress: 0 };
+    invoke('compress_clips', { paths: p, targetMb: bulkMb }).catch((e) => (job = { error: String(e) }));
+  }
 
   let importing = $state(false);
   let renaming = $state(null);
@@ -54,9 +122,11 @@
 
   let shown = $derived.by(() => {
     const q = query.trim().toLowerCase();
+    const inView = (c) => (view === 'favorites' ? c.fav : view === 'collections' ? (collection ? c.collections?.includes(collection) : c.collections?.length) : true);
     return clips
+      .filter(inView)
       .filter((c) => (!game || c.game === game) && filters.find((f) => f[0] === filter)[2](c))
-      .filter((c) => !q || c.title.toLowerCase().includes(q) || c.game.toLowerCase().includes(q))
+      .filter((c) => !q || c.title.toLowerCase().includes(q) || c.game.toLowerCase().includes(q) || c.tags?.some((t) => t.includes(q)))
       .sort(sorts[sort][1]);
   });
 
@@ -73,7 +143,7 @@
 <header class="bar">
   <label class="search" for="lib-search">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-    <input id="lib-search" type="search" placeholder="Search Clips and Games" bind:value={query} />
+    <input id="lib-search" type="search" placeholder="Search Clips, Games and Tags" bind:value={query} />
     <kbd>Ctrl K</kbd>
   </label>
   <span class="grow"></span>
@@ -84,8 +154,8 @@
 <div class="page">
   <div class="page-head">
     <div>
-      <h1>Library</h1>
-      <span class="sub">{clips.length} {clips.length === 1 ? 'item' : 'items'} · {formatSize(total)}</span>
+      <h1>{view === 'favorites' ? 'Favorites' : view === 'collections' ? 'Collections' : 'Library'}</h1>
+      <span class="sub">{view === 'library' ? clips.length : shown.length} {(view === 'library' ? clips.length : shown.length) === 1 ? 'item' : 'items'} · {formatSize(view === 'library' ? total : shown.reduce((n, c) => n + c.size, 0))}</span>
     </div>
     <select class="ghost" bind:value={game} aria-label="Game">
       <option value="">All Games</option>
@@ -115,6 +185,25 @@
     </form>
   {/if}
 
+  {#if view === 'collections'}
+    <div class="chips" role="group" aria-label="Collection">
+      <button class:on={!collection} aria-pressed={!collection} onclick={() => (collection = '')}>All Collections</button>
+      {#each collections as name (name)}
+        <button class:on={collection === name} aria-pressed={collection === name} onclick={() => (collection = name)}>{name} {clips.filter((c) => c.collections?.includes(name)).length}</button>
+      {/each}
+      {#if newCollection === null}
+        <button onclick={() => (newCollection = '')}>+ New Collection</button>
+      {:else}
+        <form class="inline-form" onsubmit={addCollection}>
+          <!-- svelte-ignore a11y_autofocus -->
+          <input bind:value={newCollection} placeholder="Collection name" aria-label="Collection name" autofocus onkeydown={(e) => e.key === 'Escape' && (newCollection = null)} />
+          <button type="submit">Create</button>
+        </form>
+      {/if}
+      {#if collection}<button class="danger-link" onclick={removeCollection}>Delete Collection</button>{/if}
+    </div>
+  {/if}
+
   <div class="chips" role="group" aria-label="Filter">
     {#each filters as [id, label] (id)}
       {#if id === 'all' || counts[id]}
@@ -123,7 +212,12 @@
     {/each}
   </div>
 
-  {#if !loaded}
+  {#if view !== 'library' && loaded && shown.length === 0 && !query}
+    <div class="empty">
+      <p class="big">{view === 'favorites' ? 'No Favorites Yet' : collections.length ? 'No Clips in This Collection' : 'No Collections Yet'}</p>
+      <p>{view === 'favorites' ? 'Click the star on a clip to keep it here.' : 'Select clips with the box in their corner, then choose Add to Collection.'}</p>
+    </div>
+  {:else if !loaded}
     <div class="empty"><Spinner size={140} label="Loading Clips" /></div>
   {:else if clips.length === 0}
     <div class="empty">
@@ -139,7 +233,7 @@
   {:else}
     <ul class="grid">
       {#each shown as clip (clip.path)}
-        <li class="card">
+        <li class="card" class:picked={selected.has(clip.path)}>
           <div class="thumb">
             {#if clip.thumb}<img src={convertFileSrc(clip.thumb)} alt="" loading="lazy" />{/if}
             <button class="open" onclick={() => (clip.kind === 'clip' && onopen ? onopen(clip) : invoke('open_clip', { path: clip.path }))} aria-label="Open {clip.title}"></button>
@@ -147,6 +241,12 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h7l2 2h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" /></svg>
             </button>
             {#if clip.duration}<span class="dur">{formatDuration(clip.duration)}</span>{/if}
+            <button class="pick" class:show={selected.size > 0} role="checkbox" aria-checked={selected.has(clip.path)} aria-label="Select {clip.title}" onclick={() => (selected.has(clip.path) ? selected.delete(clip.path) : selected.add(clip.path))}>
+              {#if selected.has(clip.path)}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>{/if}
+            </button>
+            <button class="star" class:on={clip.fav} aria-pressed={!!clip.fav} aria-label="Favorite {clip.title}" title={clip.fav ? 'Remove From Favorites' : 'Add to Favorites'} onclick={(e) => toggleFav(clip, e)}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill={clip.fav ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1-4.5-4.2 6.1-.8z" /></svg>
+            </button>
           </div>
           <div class="meta">
             <span class="title" title={clip.title}>{clip.title}</span>
@@ -154,10 +254,60 @@
               <GameIcon game={clip.game} />
               <span class="ellipsis">{clip.game} · {formatDate(clip.modified)} · {formatSize(clip.size)}</span>
             </span>
+            {#if clip.tags?.length}<span class="tags">{#each clip.tags as t (t)}<span class="tag">{t}</span>{/each}</span>{/if}
           </div>
         </li>
       {/each}
     </ul>
+  {/if}
+{#if selected.size > 0}
+    <div class="selbar" role="toolbar" aria-label="Selected clips">
+      <span class="count"><b>{selected.size}</b> selected</span>
+      <button class="ghost" onclick={() => change({ fav: !allFav })}>{allFav ? 'Unfavorite' : 'Favorite'}</button>
+      {#if bulkTag === null}
+        <button class="ghost" onclick={() => (bulkTag = '')}>Add Tag</button>
+      {:else}
+        <form class="inline-form" onsubmit={(e) => (e.preventDefault(), change({ add_tag: bulkTag }), (bulkTag = null))}>
+          <!-- svelte-ignore a11y_autofocus -->
+          <input bind:value={bulkTag} placeholder="Tag" aria-label="Tag" autofocus onkeydown={(e) => e.key === 'Escape' && (bulkTag = null)} />
+          <button type="submit">Add</button>
+        </form>
+      {/if}
+      <select class="ghost" aria-label="Add to collection" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; const name = v === '+' ? prompt('Name for the new collection')?.trim() : v; if (name) change({ add_collection: name }).then(loadCollections); }}>
+        <option value="">Add to Collection</option>
+        {#each collections as c (c)}<option value={c}>{c}</option>{/each}
+        <option value="+">New Collection…</option>
+      </select>
+      {#if view === 'collections' && collection}
+        <button class="ghost" onclick={() => change({ remove_collection: collection })}>Remove From {collection}</button>
+      {/if}
+      {#if bulkGame === null}
+        <button class="ghost" onclick={() => (bulkGame = '')}>Change Game</button>
+      {:else}
+        <form class="inline-form" onsubmit={(e) => (e.preventDefault(), bulk(() => invoke('set_clip_game', { paths: paths(), game: bulkGame })).then(() => (selected.clear(), (bulkGame = null))))}>
+          <!-- svelte-ignore a11y_autofocus -->
+          <input bind:value={bulkGame} list="lib-games" placeholder="Game" aria-label="Game" autofocus onkeydown={(e) => e.key === 'Escape' && (bulkGame = null)} />
+          <datalist id="lib-games">{#each games as [g] (g)}<option value={g}></option>{/each}</datalist>
+          <button type="submit">Move</button>
+        </form>
+      {/if}
+      <span class="grow"></span>
+      {#if job && !job.done && !job.error}
+        <span class="muted">Compressing… {Math.round(job.progress * 100)}%</span>
+        <button class="ghost" onclick={() => invoke('cancel_export')}>Cancel</button>
+      {:else if job?.done}
+        <span class="muted">Copied {job.count} {job.count === 1 ? 'file' : 'files'} ({formatSize(job.size)}). Paste into Discord with Ctrl+V.</span>
+        <button class="ghost" onclick={() => (job = null)}>OK</button>
+      {:else}
+        <select class="ghost" bind:value={bulkMb} aria-label="Discord size limit">
+          <option value={20}>20 MB</option><option value={50}>50 MB</option><option value={500}>500 MB</option>
+        </select>
+        <button onclick={compress}>Compress for Discord</button>
+      {/if}
+      <button class="ghost danger" onclick={del}>Delete</button>
+      <button class="ghost" onclick={() => selected.clear()} aria-label="Clear selection">Clear</button>
+      {#if bulkError || job?.error}<span class="error" role="alert">{bulkError || job.error}</span>{/if}
+    </div>
   {/if}
 </div>
 
@@ -370,6 +520,99 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .pick,
+  .star {
+    position: absolute;
+    top: 10px;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 7px;
+    background: rgba(5, 7, 13, 0.6);
+    border: 1.5px solid rgba(255, 255, 255, 0.55);
+    color: #05070d;
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+  .pick {
+    left: 10px;
+  }
+  .star {
+    right: 10px;
+    border: 0;
+    color: #fff;
+  }
+  .star.on {
+    color: var(--peach);
+    opacity: 1;
+  }
+  .card:hover .pick,
+  .card:hover .star,
+  .pick.show,
+  .pick:focus-visible,
+  .star:focus-visible {
+    opacity: 1;
+  }
+  .pick[aria-checked='true'] {
+    background: var(--peach);
+    border-color: var(--peach);
+  }
+  .card.picked .thumb {
+    outline: 2px solid var(--peach);
+    outline-offset: -2px;
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+  }
+  .tag {
+    font-size: 11px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--text-soft);
+  }
+  .selbar {
+    position: sticky;
+    bottom: 16px;
+    z-index: 3;
+    margin: 20px auto 0;
+    max-width: 1100px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    border: 1px solid var(--line-2);
+    background: rgba(13, 17, 30, 0.96);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  }
+  .selbar .count {
+    margin-right: 6px;
+  }
+  .inline-form {
+    display: flex;
+    gap: 6px;
+  }
+  .inline-form input {
+    width: 140px;
+  }
+  .danger,
+  .danger-link {
+    color: #f0a0a0 !important;
+  }
+  .danger-link {
+    background: none;
+    font-weight: 500;
+  }
+  .muted {
+    color: var(--text-muted);
   }
   .empty {
     padding: 80px 0;

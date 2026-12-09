@@ -15,6 +15,7 @@
   let page = $state('library');
   // The clip open in the viewer, over the Library.
   let open = $state(null);
+  const libraryPages = ['library', 'favorites', 'collections'];
   let clips = $state([]);
   // False until the first list arrives, so the Library shows the spinner instead of "no clips".
   let loaded = $state(false);
@@ -76,6 +77,8 @@
 
   const icons = {
     library: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    favorites: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1-4.5-4.2 6.1-.8z"/>',
+    collections: '<path d="M3 7h7l2 2h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
     capture: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 6.5l2.6 1.5M17.2 16l2.6 1.5M4.2 17.5l2.6-1.5M17.2 8l2.6-1.5"/>',
   };
@@ -109,6 +112,8 @@
 
     <nav aria-label="Main">
       {@render navlink('library', 'Library', clips.length)}
+      {@render navlink('favorites', 'Favorites', clips.filter((c) => c.fav).length)}
+      {@render navlink('collections', 'Collections', clips.filter((c) => c.collections?.length).length)}
     </nav>
 
     {#if topGames.length}
@@ -151,10 +156,10 @@
         <span class="muted">UniClip starts clipping as soon as you open a game.</span>
         <button onclick={() => saveSettings({ first_run_done: true })}>Start Clipping</button>
       </div>
-    {:else if page === 'library' && open}
+    {:else if libraryPages.includes(page) && open}
       {#key open.path}<Clip clip={open} onclose={() => (open = null)} onsaved={loadClips} />{/key}
-    {:else if page === 'library'}
-      <Library {clips} {loaded} {status} {saveKey} onrenamed={loadClips} onopen={(c) => (open = c)} />
+    {:else if libraryPages.includes(page)}
+      {#key page}<Library view={page} {clips} {loaded} {status} {saveKey} onrenamed={loadClips} onopen={(c) => (open = c)} />{/key}
     {:else if page === 'capture'}
       <Capture {status} onchanged={() => (loadKeys(), loadClips())} />
     {:else}

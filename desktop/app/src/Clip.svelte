@@ -29,11 +29,53 @@
   // The running export: { kind, progress } until it finishes, then { kind, done, size } or { kind, error }.
   let job = $state(null);
 
+  // Favorite, tags and collections, saved as they change.
+  let fav = $state(!!clip.fav);
+  let tags = $state([...(clip.tags ?? [])]);
+  let inCollections = $state([...(clip.collections ?? [])]);
+  let collections = $state([]);
+  let tagInput = $state('');
+  async function change(c) {
+    try {
+      await invoke('set_meta', { paths: [clip.path], change: c });
+      onsaved?.();
+    } catch (e) {
+      error = String(e);
+    }
+  }
+  function toggleFav() {
+    fav = !fav;
+    change({ fav });
+  }
+  function addTag(e) {
+    e.preventDefault();
+    const t = tagInput.trim().toLowerCase();
+    if (t && !tags.includes(t)) (tags = [...tags, t]), change({ add_tag: t });
+    tagInput = '';
+  }
+  function removeTag(t) {
+    tags = tags.filter((x) => x !== t);
+    change({ remove_tag: t });
+  }
+  function setCollection(e) {
+    const v = e.currentTarget.value;
+    e.currentTarget.value = '';
+    const name = v === '+' ? prompt('Name for the new collection')?.trim() : v;
+    if (!name || inCollections.includes(name)) return;
+    inCollections = [...inCollections, name];
+    change({ add_collection: name }).then(() => invoke('list_collections').then((c) => (collections = c)));
+  }
+  function leaveCollection(name) {
+    inCollections = inCollections.filter((x) => x !== name);
+    change({ remove_collection: name });
+  }
+
   const src = $derived(convertFileSrc(clip.path));
   const length = $derived(Math.max(0, end - start));
   const outLength = $derived(length / speed);
 
   onMount(() => {
+    invoke('list_collections').then((c) => (collections = c));
     invoke('clip_info', { path: clip.path })
       .then((i) => {
         info = i;
@@ -183,6 +225,9 @@
         {clip.game} · {formatDate(clip.modified)}{#if info} · {info.height}p {Math.round(info.fps)} fps{/if} · {formatSize(clip.size)}
       </span>
     </div>
+    <button class="fav" class:on={fav} aria-pressed={fav} onclick={toggleFav} title={fav ? 'Remove From Favorites' : 'Add to Favorites'} aria-label="Favorite">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill={fav ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1-4.5-4.2 6.1-.8z" /></svg>
+    </button>
     <button class="secondary" onclick={() => invoke('open_clip', { path: clip.path })}>Open in Player</button>
     <button onclick={() => exportClip(precise || needsEncode ? 'precise' : 'copy')} disabled={!info || !!(job && !job.done && !job.error)}>
       {overwrite ? 'Save Trim Over Original' : 'Save Trim'}
@@ -303,7 +348,20 @@
             <dt>Video</dt><dd>{info.width}×{info.height}, {Math.round(info.fps)} fps</dd>
           {/if}
           <dt>Size</dt><dd>{formatSize(clip.size)}</dd>
+          <dt>Collection</dt>
+          <dd class="wrap">
+            {#each inCollections as c (c)}<button class="tag" onclick={() => leaveCollection(c)} title="Remove From {c}">{c} ×</button>{/each}
+            <select class="mini" onchange={setCollection} aria-label="Add to collection">
+              <option value="">{inCollections.length ? '+' : 'Add…'}</option>
+              {#each collections.filter((c) => !inCollections.includes(c)) as c (c)}<option value={c}>{c}</option>{/each}
+              <option value="+">New Collection…</option>
+            </select>
+          </dd>
         </dl>
+        <div class="tags">
+          {#each tags as t (t)}<button class="tag" onclick={() => removeTag(t)} title="Remove Tag">{t} ×</button>{/each}
+          <form onsubmit={addTag}><input class="tag-input" bind:value={tagInput} placeholder="+ tag" aria-label="Add a tag" /></form>
+        </div>
         {#if info?.tracks.length}
           <h3>Audio Tracks</h3>
           {#each info.tracks as name, i (i)}
@@ -617,6 +675,48 @@
     justify-content: flex-end;
     align-items: center;
     gap: 6px;
+  }
+  .fav {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    background: var(--surface-2);
+    color: var(--text-muted);
+    border: 1px solid var(--line);
+  }
+  .fav.on {
+    color: var(--peach);
+  }
+  .wrap {
+    flex-wrap: wrap;
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .tag {
+    background: var(--surface-2);
+    color: var(--text-soft);
+    font-weight: 500;
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 7px;
+  }
+  .tag-input {
+    width: 70px;
+    font-size: 12px;
+    padding: 3px 8px;
+    border: 1px dashed var(--line-2);
+    background: none;
+    border-radius: 7px;
+  }
+  .mini {
+    font-size: 12px;
+    padding: 2px 6px;
   }
   .gain {
     display: grid;
