@@ -11,7 +11,7 @@
   import { onMount } from 'svelte';
 
   // view: 'library', 'favorites' or 'collections'.
-  let { clips, loaded = true, status, saveKey, onrenamed, onopen, view = 'library' } = $props();
+  let { clips, loaded = true, status, saveKey, onrenamed, onopen, view = 'library', initialGame = '' } = $props();
 
   let collections = $state([]);
   let collection = $state('');
@@ -94,7 +94,7 @@
   }
 
   let query = $state('');
-  let game = $state('');
+  let game = $state(initialGame);
   let filter = $state('all');
   let sort = $state(0);
 
