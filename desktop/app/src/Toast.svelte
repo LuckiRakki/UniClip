@@ -36,7 +36,7 @@
     <img src="/icon.svg" alt="" width="34" height="34" />
     <div class="text">
       <strong><span class="dot" aria-hidden="true"></span>{data.title.endsWith('(Recording)') ? 'Recording Saved' : 'Clip Saved'}</strong>
-      <span>{data.game}{#if data.duration} · {formatDuration(data.duration)}{/if}{#if data.size} · {formatSize(data.size)}{/if}</span>
+      <span>{[data.game, data.duration && formatDuration(data.duration), data.size && formatSize(data.size)].filter(Boolean).join(' · ')}</span>
     </div>
     <button class="x" onclick={onclose} aria-label="Dismiss">×</button>
   </div>

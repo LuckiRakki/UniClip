@@ -227,7 +227,7 @@
     <div class="titles">
       <h1 title={clip.title}>{clip.title}</h1>
       <span class="sub">
-        {clip.game} · {formatDate(clip.modified)}{#if info} · {info.height}p {Math.round(info.fps)} fps{/if} · {formatSize(clip.size)}
+        {clip.game} · {formatDate(clip.modified)}{#if info}{" · "}{info.height}p {Math.round(info.fps)} fps{/if} · {formatSize(clip.size)}
       </span>
     </div>
     <button class="fav" class:on={fav} aria-pressed={fav} onclick={toggleFav} title={fav ? 'Remove From Favorites' : 'Add to Favorites'} aria-label="Favorite">
@@ -245,7 +245,7 @@
         <!-- svelte-ignore a11y_media_has_caption -->
         <video bind:this={video} {src} preload="metadata" ontimeupdate={ontime} onplay={() => (playing = true)} onpause={() => (playing = false)} onclick={toggle} playbackRate={speed}></video>
         {#if markers.length && !playing}
-          <span class="callout">{markers.length === 1 ? `Marker at ${formatDuration(markers[0])}` : `${markers.length} markers`}</span>
+          <span class="callout">{markers.length === 1 ? `Marker at ${formatDuration(markers[0])}` : `${markers.length} Markers`}</span>
         {/if}
         {#if !playing}
           <button class="play" onclick={toggle} aria-label="Play">
@@ -571,17 +571,33 @@
   .handle.out {
     right: -3px;
   }
+  /* A line through the filmstrip with a dot on top, so it reads over any frame. */
   .marker {
     position: absolute;
-    top: 4px;
+    top: -8px;
+    bottom: 0;
+    width: 3px;
+    min-width: 0;
+    margin-left: -1.5px;
+    padding: 0;
+    border: none;
+    border-radius: 2px;
+    background: var(--indigo);
+    box-shadow: 0 0 0 1px rgba(5, 7, 13, 0.6);
+    z-index: 2;
+    cursor: pointer;
+  }
+  .marker::before {
+    content: '';
+    position: absolute;
+    top: -3px;
+    left: -4.5px;
     width: 12px;
     height: 12px;
-    margin-left: -6px;
-    padding: 0;
     border-radius: 50%;
     background: var(--indigo);
     border: 2px solid #fff;
-    z-index: 2;
+    box-sizing: border-box;
   }
   .callout {
     position: absolute;

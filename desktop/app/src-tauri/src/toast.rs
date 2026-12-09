@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! "Clip Saved" toast with Open and Compress. It never draws over a game: while a game (or any
 //! exclusive-fullscreen app) is in front, a Windows notification is used instead. With the
-//! window open it shows inside the window; otherwise a small window appears top right and is
+//! window in front it shows inside the window; otherwise a small window appears top right and is
 //! destroyed again, so it costs nothing afterwards.
 
 use std::path::Path;
@@ -45,10 +45,10 @@ pub fn clip_saved(app: &AppHandle, path: &Path, recording: bool) {
         size: std::fs::metadata(path).map_or(0, |m| m.len()),
         title,
     };
-    // The window is open and on screen: show it there, no extra window.
+    // The window is in front: show it there, no extra window.
     if let Some(w) = app.get_webview_window("main")
         && w.is_visible().unwrap_or(false)
-        && !w.is_minimized().unwrap_or(true)
+        && w.is_focused().unwrap_or(false)
     {
         let _ = app.emit_to("main", "toast", saved);
         return;
