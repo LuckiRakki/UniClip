@@ -2,6 +2,7 @@
   import Carousel from './Carousel.svelte';
   import StatsStrip from './StatsStrip.svelte';
   import { settings } from './settings.svelte.js';
+  import { hoverSound, wheelVolume, toggleMute } from './hoverSound.svelte.js';
   // Library (mockup: Library.dc.html). Carousel, stats, selection, sync badges and the other filter
   // chips arrive with their features.
   import { invoke, convertFileSrc } from '@tauri-apps/api/core';
@@ -140,12 +141,11 @@
     }
   }
 
-  // Hover previews: resting on a clip plays it from the start, muted unless you unmute
-  // (remembered until the app closes). Only one plays at a time; a short delay keeps a quick
-  // sweep across the grid from loading every clip.
+  // Hover previews: resting on a clip plays it from the start (sound: hoverSound.svelte.js).
+  // Only one plays at a time; a short delay keeps a quick sweep across the grid from loading
+  // every clip.
   let playing = $state(null);
   let progress = $state(0);
-  let hoverMuted = $state(true);
   let hoverTimer;
   function hoverStart(clip) {
     clearTimeout(hoverTimer);
@@ -262,10 +262,10 @@
     <ul class="grid">
       {#each shown as clip (clip.path)}
         <li class="card" class:picked={selected.has(clip.path)}>
-          <div class="thumb" onpointerenter={() => hoverStart(clip)} onpointerleave={hoverEnd}>
+          <div class="thumb" onpointerenter={() => hoverStart(clip)} onpointerleave={hoverEnd} onwheel={(e) => playing === clip.path && wheelVolume(e)}>
             {#if clip.thumb}<img src={convertFileSrc(clip.thumb)} alt="" loading="lazy" />{/if}
             {#if playing === clip.path}
-              <video class="hover-video" src={convertFileSrc(clip.path)} autoplay loop playsinline muted={hoverMuted} ontimeupdate={(e) => (progress = e.currentTarget.currentTime / (e.currentTarget.duration || 1))}></video>
+              <video class="hover-video" src={convertFileSrc(clip.path)} autoplay loop playsinline muted={hoverSound.muted} bind:volume={hoverSound.volume} ontimeupdate={(e) => (progress = e.currentTarget.currentTime / (e.currentTarget.duration || 1))}></video>
               <div class="scrub-bar" style:width="{progress * 100}%"></div>
             {/if}
             <button class="open" onclick={() => (clip.kind === 'clip' && onopen ? onopen(clip) : invoke('open_clip', { path: clip.path }))} aria-label="Open {clip.title}"></button>
@@ -273,8 +273,9 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h7l2 2h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" /></svg>
             </button>
             {#if playing === clip.path}
-              <button class="mute" onclick={() => (hoverMuted = !hoverMuted)} aria-label={hoverMuted ? 'Turn sound on' : 'Mute'} title={hoverMuted ? 'Turn Sound On' : 'Mute'}>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d={hoverMuted ? 'M16 9l5 6M21 9l-5 6' : 'M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12'} /></svg>
+              <button class="mute" onclick={toggleMute} aria-label={hoverSound.muted ? 'Turn sound on' : 'Mute'} title="Scroll over the clip to change the volume">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d={hoverSound.muted ? 'M16 9l5 6M21 9l-5 6' : 'M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12'} /></svg>
+                {#if !hoverSound.muted}<span>{Math.round(hoverSound.volume * 100)}%</span>{/if}
               </button>
             {/if}
             {#if clip.duration}<span class="dur">{formatDuration(clip.duration)}</span>{/if}
@@ -495,12 +496,16 @@
     position: absolute;
     left: 8px;
     bottom: 8px;
-    width: 26px;
+    min-width: 26px;
     height: 26px;
-    padding: 0;
+    padding: 0 6px;
     border-radius: 7px;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
     background: rgba(5, 7, 13, 0.75);
     color: #fff;
   }

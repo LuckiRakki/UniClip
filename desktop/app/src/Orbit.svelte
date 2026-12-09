@@ -1,4 +1,5 @@
 <script>
+  import { hoverSound, wheelVolume, toggleMute } from './hoverSound.svelte.js';
   // Orbit (Orbit board, FEATURES.md): the library as a constellation you can orbit, zoom and fly
   // through. Thumbnails are packed into texture atlases and drawn as one instanced batch per
   // atlas with WebGL2; positions are projected on the CPU so hover and depth sorting are cheap.
@@ -33,11 +34,8 @@
   let zoomLabel = $state('100%');
   let hover = $state(null); // { clip, x, y, w }
   let labels = $state([]);
-  // Hover popup sound: muted until you unmute; the wheel over the popup sets the volume.
-  // Both last until the app closes.
+  // Hover popup sound is shared with the Library (hoverSound.svelte.js).
   let popEl = $state();
-  let popMuted = $state(true);
-  let popVolume = $state(0.6);
   const inPop = (e) => {
     const r = popEl?.getBoundingClientRect();
     return r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
@@ -555,11 +553,7 @@
   }
   function wheel(e) {
     e.preventDefault();
-    if (hover && inPop(e)) {
-      popVolume = Math.max(0, Math.min(1, popVolume - e.deltaY * 0.0008));
-      popMuted = popVolume === 0;
-      return;
-    }
+    if (hover && inPop(e)) return wheelVolume(e);
     setZoom((cam.to?.zoom ?? cam.zoom) * Math.exp(-e.deltaY * 0.0012));
   }
   function setZoom(z) {
@@ -609,20 +603,19 @@
         <div class="pop" bind:this={popEl} style:left="{hover.x}px" style:top="{hover.y}px">
           <div class="frame" style:background-image="url({convertFileSrc(hover.clip.thumb)})">
             {#if hover.clip.kind === 'clip'}
-              <video src={convertFileSrc(hover.clip.path)} autoplay loop playsinline muted={popMuted} bind:volume={popVolume}></video>
-              <span class="badge"><i></i>{popMuted ? 'Playing · Muted' : `Volume ${Math.round(popVolume * 100)}%`}</span>
+              <video src={convertFileSrc(hover.clip.path)} autoplay loop playsinline muted={hoverSound.muted} bind:volume={hoverSound.volume}></video>
+              <span class="badge"><i></i>{hoverSound.muted ? 'Playing · Muted' : `Volume ${Math.round(hoverSound.volume * 100)}%`}</span>
               <button
                 class="pmute"
                 onpointerdown={(e) => e.stopPropagation()}
                 onclick={(e) => {
                   e.stopPropagation();
-                  popMuted = !popMuted;
-                  if (!popMuted && popVolume === 0) popVolume = 0.6;
+                  toggleMute();
                 }}
-                aria-label={popMuted ? 'Turn sound on' : 'Mute'}
+                aria-label={hoverSound.muted ? 'Turn sound on' : 'Mute'}
                 title="Scroll here to change the volume"
               >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d={popMuted ? 'M16 9l5 6M21 9l-5 6' : 'M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12'} /></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d={hoverSound.muted ? 'M16 9l5 6M21 9l-5 6' : 'M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12'} /></svg>
               </button>
             {/if}
             {#if hover.clip.duration}<span class="dur">{formatDuration(hover.clip.duration)}</span>{/if}
