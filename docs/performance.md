@@ -44,6 +44,12 @@ Scripts are in [`tools/bench/`](../tools/bench/). Raw CSVs go to `tools/bench/re
 | 2026-12-08 | App after closing the window (WebView2 processes gone) | 28 | 28 | | | |
 | 2026-12-08 | Spike, Disk mode, Fortnite window 1440p60, 3 min in a match (10 s samples) | 28 | 44 | 0.3 | (counter read 0 on AMD) | 8.3 |
 | 2026-12-08 | Spike, Disk mode, desktop 1440p60 + system audio and mic tracks (AAC 160 kb/s each), 1 min | 25 | 28 | 0.4 | | 2.1 |
+| 2026-12-09 | **v0.1 check**, app idle in the tray, no game | 4 | 4 | | | |
+| 2026-12-09 | v0.1 check, buffer running on a game window (Disk, 30 s, system + mic + mixed tracks), tray only | 31 | 31 | | | |
+| 2026-12-09 | v0.1 check, same with the window open (1 uniclip + 6 WebView2 processes) | 137 | 137 | | | |
+| 2026-12-09 | v0.1 check, window closed again after the game quit | 26 | 26 | | | |
+
+Result of the v0.1 check: every state stays under the 200 MB goal (roughly 63 MB to spare in the worst case, with the window open while clipping). The window is the expensive part, which is why UniClip lives in the tray and the overlay window is destroyed after it shows.
 
 ## FPS
 
