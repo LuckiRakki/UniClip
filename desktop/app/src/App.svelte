@@ -120,7 +120,7 @@
 
   <main>
     {#if page === 'library'}
-      <Library {clips} {status} {saveKey} />
+      <Library {clips} {status} {saveKey} onrenamed={loadClips} />
     {:else if page === 'capture'}
       <Capture {status} onchanged={() => (loadKeys(), loadClips())} />
     {:else}

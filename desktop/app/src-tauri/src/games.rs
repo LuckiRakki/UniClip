@@ -9,7 +9,10 @@ use windows::core::PWSTR;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Game {
+    /// Display name: the store's name when we can find it ("Garry's Mod"), else `key`.
     pub name: String,
+    /// The raw name from the install folder or known exe ("GarrysMod"); user renames are keyed by it.
+    pub key: String,
     pub pid: u32,
     pub hwnd: isize,
 }
@@ -58,6 +61,45 @@ pub fn game_name(exe_path: &str) -> Option<String> {
     None
 }
 
+/// The name the game's store shows, read from the store's own install records:
+/// Steam's appmanifest_*.acf next to steamapps\common, or Epic's launcher manifests.
+pub fn store_name(exe_path: &str, folder: &str) -> Option<String> {
+    let lower = exe_path.to_lowercase();
+    if let Some(i) = lower.find(r"\steamapps\common\") {
+        let steamapps = std::path::Path::new(&exe_path[..i + r"\steamapps".len()]);
+        for entry in std::fs::read_dir(steamapps).ok()?.flatten() {
+            let file = entry.file_name().to_string_lossy().to_lowercase();
+            if !(file.starts_with("appmanifest_") && file.ends_with(".acf")) {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(entry.path()) else { continue };
+            if acf_value(&text, "installdir").is_some_and(|d| d.eq_ignore_ascii_case(folder)) {
+                return acf_value(&text, "name");
+            }
+        }
+        return None;
+    }
+    let manifests = std::env::var("ProgramData").ok()? + r"\Epic\EpicGamesLauncher\Data\Manifests";
+    for entry in std::fs::read_dir(manifests).ok()?.flatten() {
+        let Ok(text) = std::fs::read_to_string(entry.path()) else { continue };
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
+        let (Some(dir), Some(name)) = (v["InstallLocation"].as_str(), v["DisplayName"].as_str()) else { continue };
+        if !dir.is_empty() && lower.starts_with(&(dir.trim_end_matches('\\').to_lowercase() + "\\")) {
+            return Some(name.to_string());
+        }
+    }
+    None
+}
+
+/// A top-level `"key" "value"` from a Steam .acf file.
+fn acf_value(text: &str, key: &str) -> Option<String> {
+    text.lines().find_map(|line| {
+        let parts: Vec<&str> = line.split('"').collect();
+        // "key", tabs, "value" splits into ["", key, tabs, value, ""]
+        (parts.len() >= 5 && parts[1].eq_ignore_ascii_case(key)).then(|| parts[3].to_string())
+    })
+}
+
 fn exe_path(pid: u32) -> Option<String> {
     unsafe {
         let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
@@ -82,8 +124,10 @@ pub fn foreground_game() -> Option<Game> {
         if pid == std::process::id() {
             return None;
         }
-        let name = game_name(&exe_path(pid)?)?;
-        Some(Game { name, pid, hwnd: hwnd.0 as isize })
+        let exe = exe_path(pid)?;
+        let key = game_name(&exe)?;
+        let name = store_name(&exe, &key).unwrap_or_else(|| key.clone());
+        Some(Game { name, key, pid, hwnd: hwnd.0 as isize })
     }
 }
 
@@ -120,6 +164,19 @@ mod tests {
         assert_eq!(game_name(r"D:\SteamLibrary\steamapps\common\Hades II\Ship\Hades2.exe").as_deref(), Some("Hades II"));
         assert_eq!(game_name(r"C:\Program Files (x86)\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe"), None);
         assert_eq!(game_name(r"C:\Windows\explorer.exe"), None);
+    }
+
+    #[test]
+    fn reads_acf_values() {
+        let acf = "\"AppState\"
+{
+	\"appid\"		\"4000\"
+	\"name\"		\"Garry's Mod\"
+	\"installdir\"		\"GarrysMod\"
+}";
+        assert_eq!(acf_value(acf, "name").as_deref(), Some("Garry's Mod"));
+        assert_eq!(acf_value(acf, "installdir").as_deref(), Some("GarrysMod"));
+        assert_eq!(acf_value(acf, "missing"), None);
     }
 
     #[test]

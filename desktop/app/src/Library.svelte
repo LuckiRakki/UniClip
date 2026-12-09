@@ -5,7 +5,22 @@
   import { formatSize, formatDuration, formatDate } from './format.js';
   import { gameIcon, gameAbbr } from './games.js';
 
-  let { clips, status, saveKey } = $props();
+  let { clips, status, saveKey, onrenamed } = $props();
+
+  let renaming = $state(null);
+  let renameError = $state('');
+
+  async function rename(e) {
+    e.preventDefault();
+    try {
+      game = await invoke('rename_game', { old: game, new: renaming });
+      renaming = null;
+      renameError = '';
+      onrenamed?.();
+    } catch (err) {
+      renameError = String(err);
+    }
+  }
 
   let query = $state('');
   let game = $state('');
@@ -67,8 +82,23 @@
         <option value={name}>{name} ({count})</option>
       {/each}
     </select>
+    {#if game && game !== 'Desktop' && renaming === null}
+      <button class="ghost" onclick={() => (renaming = game)}>Rename game</button>
+    {/if}
     <button class="ghost" onclick={() => (sort = (sort + 1) % sorts.length)} aria-label="Sort: {sorts[sort][0]}, click to change">{sorts[sort][0]}</button>
   </div>
+
+  {#if renaming !== null}
+    <form class="rename" onsubmit={rename}>
+      <label for="rename-input">Name for {game}</label>
+      <!-- svelte-ignore a11y_autofocus -->
+      <input id="rename-input" bind:value={renaming} autofocus onkeydown={(e) => e.key === 'Escape' && (renaming = null)} />
+      <button type="submit">Save</button>
+      <button type="button" class="ghost" onclick={() => ((renaming = null), (renameError = ''))}>Cancel</button>
+      <span class="hint">Moves its clips folder and names future clips this way too.</span>
+      {#if renameError}<span class="error" role="alert">{renameError}</span>{/if}
+    </form>
+  {/if}
 
   <div class="chips" role="group" aria-label="Filter">
     <button class:on={!desktopOnly} aria-pressed={!desktopOnly} onclick={() => (desktopOnly = false)}>All {clips.length}</button>
@@ -169,6 +199,35 @@
   }
   select.ghost {
     height: 36px;
+  }
+  .rename {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .rename input {
+    height: 36px;
+    min-width: 240px;
+    border-radius: 9px;
+    background: var(--field);
+    border-color: var(--field-line);
+  }
+  .rename button {
+    height: 36px;
+  }
+  .rename .hint {
+    flex-basis: 100%;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+  .rename .error {
+    flex-basis: 100%;
+    color: var(--accent);
   }
   .chips {
     display: flex;

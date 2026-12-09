@@ -127,7 +127,11 @@ fn switch_to(app: &AppHandle, source: Source) {
             return;
         }
         Source::Desktop => (Target::PrimaryMonitor, "Desktop".to_string()),
-        Source::Game(g) => (Target::Window(g.hwnd), games::folder_name(&g.name)),
+        Source::Game(g) => {
+            let folder = games::folder_name(&g.name);
+            adopt_old_folder(&settings.clips_dir, &games::folder_name(&g.key), &folder);
+            (Target::Window(g.hwnd), folder)
+        }
     };
     let mut last_err = String::from("no encoder configured");
     for encoder in settings.encoders() {
@@ -175,6 +179,58 @@ fn stop_engine(app: &AppHandle) {
     drop(engine);
 }
 
+/// Clips saved before a game got its proper name ("GarrysMod") move to the new folder
+/// ("Garry's Mod") the first time, so the Library keeps one entry per game.
+fn adopt_old_folder(clips_dir: &std::path::Path, old: &str, new: &str) {
+    let (from, to) = (clips_dir.join(old), clips_dir.join(new));
+    if old != new && from.is_dir() && !to.exists() {
+        let _ = std::fs::rename(from, to);
+    }
+}
+
+/// Renames a game everywhere: its clips folder now, and every clip saved for it later.
+#[tauri::command(async)]
+fn rename_game(app: AppHandle, old: String, new: String) -> Result<String, String> {
+    let new = games::folder_name(new.trim());
+    if new == "Other" || new == "Desktop" {
+        return Err(format!("{new} is reserved, pick another name"));
+    }
+    let st = state(&app);
+    let dir = st.settings.lock().unwrap().clips_dir.clone();
+    let (from, to) = (dir.join(&old), dir.join(&new));
+    if old == new || !from.is_dir() {
+        return Err("that game has no clips folder".into());
+    }
+    if to.exists() {
+        // Merging into a game that already has clips: move files one by one, never overwrite.
+        for entry in std::fs::read_dir(&from).map_err(|e| e.to_string())?.flatten() {
+            let target = to.join(entry.file_name());
+            if !target.exists() {
+                std::fs::rename(entry.path(), target).map_err(|e| e.to_string())?;
+            }
+        }
+        let _ = std::fs::remove_dir(&from); // fails, harmlessly, if a same-named file stayed behind
+    } else {
+        std::fs::rename(&from, &to).map_err(|e| e.to_string())?;
+    }
+    let mut s = st.settings.lock().unwrap();
+    for v in s.game_names.values_mut().filter(|v| **v == old) {
+        *v = new.clone();
+    }
+    s.game_names.insert(old.clone(), new.clone());
+    s.save(&st.settings_path).map_err(|e| e.to_string())?;
+    drop(s);
+    // The running buffer would keep saving into the old folder: restart it under the new name.
+    let current = st.source.lock().unwrap().clone();
+    if let Source::Game(mut g) = current {
+        if games::folder_name(&g.name) == old {
+            g.name = new.clone();
+            switch_to(&app, Source::Game(g));
+        }
+    }
+    Ok(new)
+}
+
 /// What should be captured now: the current game while it runs, else a new foreground game,
 /// else the desktop if Desktop clipping is on.
 fn wanted_source(app: &AppHandle) -> Source {
@@ -184,7 +240,12 @@ fn wanted_source(app: &AppHandle) -> Source {
             return Source::Game(g.clone());
         }
     }
-    if let Some(g) = games::foreground_game() {
+    if let Some(mut g) = games::foreground_game() {
+        let st = state(app);
+        let s = st.settings.lock().unwrap();
+        if let Some(n) = s.game_names.get(&g.name).or_else(|| s.game_names.get(&g.key)) {
+            g.name = n.clone();
+        }
         return Source::Game(g);
     }
     if state(app).settings.lock().unwrap().desktop_clipping { Source::Desktop } else { Source::Nothing }
@@ -329,8 +390,12 @@ fn get_settings(app: AppHandle) -> Settings {
 fn set_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
     let mut settings = settings.validated()?;
     let st = state(&app);
-    // Hotkeys change only through set_hotkey.
-    settings.hotkeys = st.settings.lock().unwrap().hotkeys.clone();
+    // Hotkeys and game names change only through set_hotkey and rename_game.
+    {
+        let cur = st.settings.lock().unwrap();
+        settings.hotkeys = cur.hotkeys.clone();
+        settings.game_names = cur.game_names.clone();
+    }
     let old = std::mem::replace(&mut *st.settings.lock().unwrap(), settings.clone());
     settings.save(&st.settings_path).map_err(|e| e.to_string())?;
     let _ = st.desktop_item.set_checked(settings.desktop_clipping);
@@ -600,6 +665,7 @@ fn main() {
             set_autostart,
             get_hotkeys,
             set_hotkey,
+            rename_game,
             suspend_hotkeys
         ])
         .build(tauri::generate_context!())
