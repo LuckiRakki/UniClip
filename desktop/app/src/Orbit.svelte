@@ -408,6 +408,7 @@
   // ---- Loop: runs only while something moves and the window is in front. ----
   let raf = 0;
   let last = 0;
+  let drawn = 0;
   function loop(now) {
     raf = 0;
     if (!active || !gl) return;
@@ -437,8 +438,11 @@
       zoomLabel = `${Math.round(cam.zoom * 100)}%`;
       dirty = true;
     }
-    if (dirty) {
+    // Ambient drift alone draws at about 30 fps; dragging, zooming, morphing and hover get every frame.
+    const busy = drag || morph < 1 || cam.to || born.size || hover;
+    if (dirty && (busy || now - drawn >= 32)) {
       dirty = false;
+      drawn = now;
       draw(now);
     }
     if (dirty || moving || morph < 1 || cam.to || born.size || hover) raf = requestAnimationFrame(loop);
