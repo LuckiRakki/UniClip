@@ -48,6 +48,8 @@ pub struct Settings {
     pub carousel: bool,
     pub carousel_auto: bool,
     pub carousel_muted: bool,
+    /// Paused with its pause button; stays paused across tabs and restarts.
+    pub carousel_paused: bool,
     /// Orbit: drift and glow, pausing on battery, and whether the window opens to "orbit" or "library".
     pub orbit_animate: bool,
     pub orbit_pause_battery: bool,
@@ -153,7 +155,9 @@ impl Default for Settings {
             theme: "midnight".into(),
             carousel: true,
             carousel_auto: true,
-            carousel_muted: true,
+            // A new install's Carousel plays with sound on.
+            carousel_muted: false,
+            carousel_paused: false,
             orbit_animate: true,
             orbit_pause_battery: true,
             start_page: "orbit".into(),

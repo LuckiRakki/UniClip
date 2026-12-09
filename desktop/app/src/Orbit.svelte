@@ -604,7 +604,7 @@
           <div class="frame" style:background-image="url({convertFileSrc(hover.clip.thumb)})">
             {#if hover.clip.kind === 'clip'}
               <video src={convertFileSrc(hover.clip.path)} autoplay loop playsinline muted={hoverSound.muted} bind:volume={hoverSound.volume}></video>
-              <span class="badge"><i></i>{hoverSound.muted ? 'Playing · Muted' : `Volume ${Math.round(hoverSound.volume * 100)}%`}</span>
+              <span class="badge"><i></i>{hoverSound.muted ? 'Playing · Muted' : hoverSound.level ? `Volume ${Math.round(hoverSound.volume * 100)}%` : 'Playing'}</span>
               <button
                 class="pmute"
                 onpointerdown={(e) => e.stopPropagation()}
