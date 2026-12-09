@@ -4,6 +4,7 @@
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
   import { formatSize } from './format.js';
+  import Spinner from './Spinner.svelte';
 
   let { found = $bindable(null), onimported, onclose } = $props();
 
@@ -54,7 +55,9 @@
     <div class="folder">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h7l2 2h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" /></svg>
       <div class="what">
-        {#if found}
+        {#if found === null}
+          <span class="looking"><Spinner size={28} label="Looking for Medal clips" /> Looking For Medal Clips…</span>
+        {:else if found}
           <span class="path" title={found.dir}>{found.dir}</span>
           <small>{found.count} clips · {found.games} games · {formatSize(found.size)}</small>
         {:else}
@@ -124,6 +127,11 @@
   .modes small {
     font-size: 12px;
     color: var(--text-muted);
+  }
+  .looking {
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
   .path {
     overflow: hidden;

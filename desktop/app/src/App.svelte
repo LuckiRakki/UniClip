@@ -13,6 +13,8 @@
   let status = $state(null);
   let page = $state('library');
   let clips = $state([]);
+  // False until the first list arrives, so the Library shows the spinner instead of "no clips".
+  let loaded = $state(false);
   let saveKey = $state('');
   // Bumped on every saved clip to replay the logo animation.
   let saves = $state(0);
@@ -26,6 +28,7 @@
 
   async function loadClips() {
     clips = await invoke('list_clips');
+    loaded = true;
     loadIcons();
   }
 
@@ -146,7 +149,7 @@
         <button onclick={() => saveSettings({ first_run_done: true })}>Start Clipping</button>
       </div>
     {:else if page === 'library'}
-      <Library {clips} {status} {saveKey} onrenamed={loadClips} />
+      <Library {clips} {loaded} {status} {saveKey} onrenamed={loadClips} />
     {:else if page === 'capture'}
       <Capture {status} onchanged={() => (loadKeys(), loadClips())} />
     {:else}

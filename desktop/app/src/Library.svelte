@@ -4,9 +4,10 @@
   import { invoke, convertFileSrc } from '@tauri-apps/api/core';
   import { formatSize, formatDuration, formatDate } from './format.js';
   import GameIcon from './GameIcon.svelte';
+  import Spinner from './Spinner.svelte';
   import MedalImport from './MedalImport.svelte';
 
-  let { clips, status, saveKey, onrenamed } = $props();
+  let { clips, loaded = true, status, saveKey, onrenamed } = $props();
 
   let importing = $state(false);
   let renaming = $state(null);
@@ -122,7 +123,9 @@
     {/each}
   </div>
 
-  {#if clips.length === 0}
+  {#if !loaded}
+    <div class="empty"><Spinner size={140} label="Loading Clips" /></div>
+  {:else if clips.length === 0}
     <div class="empty">
       <p class="big">Press {saveKey || 'your Save Clip hotkey'} in a game to save your first clip</p>
       <p>
