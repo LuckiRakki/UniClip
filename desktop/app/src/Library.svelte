@@ -136,6 +136,15 @@
       document.getElementById('lib-search')?.focus();
     }
   }
+
+  // Hover previews: moving across a card scrubs through its preview strip (library.rs).
+  const PREVIEW_FRAMES = 12;
+  let scrub = $state(null);
+  function scrubAt(clip, e) {
+    const r = e.currentTarget.getBoundingClientRect();
+    const frame = Math.min(PREVIEW_FRAMES - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * PREVIEW_FRAMES)));
+    if (scrub?.path !== clip.path || scrub.frame !== frame) scrub = { path: clip.path, frame };
+  }
 </script>
 
 <svelte:window onkeydown={onkey} />
@@ -234,8 +243,12 @@
     <ul class="grid">
       {#each shown as clip (clip.path)}
         <li class="card" class:picked={selected.has(clip.path)}>
-          <div class="thumb">
+          <div class="thumb" onpointermove={(e) => clip.preview && scrubAt(clip, e)} onpointerleave={() => (scrub = null)}>
             {#if clip.thumb}<img src={convertFileSrc(clip.thumb)} alt="" loading="lazy" />{/if}
+            {#if scrub?.path === clip.path}
+              <div class="scrub" style:background-image="url({convertFileSrc(clip.preview)})" style:background-position-x="{(scrub.frame / (PREVIEW_FRAMES - 1)) * 100}%"></div>
+              <div class="scrub-bar" style:width="{((scrub.frame + 1) / PREVIEW_FRAMES) * 100}%"></div>
+            {/if}
             <button class="open" onclick={() => (clip.kind === 'clip' && onopen ? onopen(clip) : invoke('open_clip', { path: clip.path }))} aria-label="Open {clip.title}"></button>
             <button class="folder" onclick={() => invoke('show_clip', { path: clip.path })} aria-label="Show {clip.title} in folder" title="Show in Folder">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h7l2 2h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" /></svg>
@@ -445,6 +458,20 @@
   }
   .card:hover .thumb {
     box-shadow: 0 0 0 1px rgba(255, 201, 163, 0.35), 0 14px 34px rgba(196, 127, 160, 0.28);
+  }
+  .scrub {
+    position: absolute;
+    inset: 0;
+    background-size: 1200% 100%;
+    pointer-events: none;
+  }
+  .scrub-bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    background: var(--accent);
+    pointer-events: none;
   }
   .thumb img {
     width: 100%;

@@ -35,6 +35,10 @@ pub struct Clip {
     /// Filled in once the thumbnail exists.
     pub duration: Option<f64>,
     pub thumb: Option<PathBuf>,
+    /// Hover-preview strip: PREVIEW_FRAMES small frames side by side.
+    pub preview: Option<PathBuf>,
+    /// The clip's color as "#rrggbb", for the viewer's tinted background.
+    pub tint: Option<String>,
     /// Favorite, tags, collections and markers, from the library file.
     #[serde(flatten)]
     pub meta: crate::meta::ClipMeta,
@@ -55,15 +59,26 @@ fn entry(p: PathBuf, game: &str, source: &'static str, thumbs: &Path) -> Option<
         modified,
         duration: None,
         thumb: is_shot.then(|| p.clone()),
+        preview: None,
+        tint: None,
         kind: if is_shot { "shot" } else { "clip" },
         source,
         path: p,
         meta: Default::default(),
     };
-    let (png, dur) = cache_paths(thumbs, &clip);
+    let (png, info) = cache_paths(thumbs, &clip);
     if is_video && png.exists() {
         clip.thumb = Some(png);
-        clip.duration = std::fs::read_to_string(dur).ok().and_then(|s| s.trim().parse().ok());
+        // Two lines: duration, then "#tint" or "none". Files from before previews have only the first.
+        let text = std::fs::read_to_string(info).unwrap_or_default();
+        let mut lines = text.lines();
+        clip.duration = lines.next().and_then(|s| s.trim().parse().ok());
+        if let Some(t) = lines.next().filter(|t| t.starts_with('#')) {
+            clip.tint = Some(t.trim().to_string());
+            clip.preview = Some(strip_path(&clip.thumb.clone().unwrap()));
+        } else if text.lines().count() < 2 {
+            clip.thumb = None; // made again, now with the preview strip
+        }
     }
     Some(clip)
 }
@@ -148,14 +163,27 @@ fn cache_paths(thumbs: &Path, c: &Clip) -> (PathBuf, PathBuf) {
     (thumbs.join(format!("{key}.png")), thumbs.join(format!("{key}.txt")))
 }
 
-/// Makes the thumbnail for `clip` and returns it with its duration filled in.
+pub const PREVIEW_FRAMES: usize = 12;
+
+fn strip_path(thumb: &Path) -> PathBuf {
+    thumb.with_extension("strip.png")
+}
+
+/// Makes the thumbnail and hover-preview strip for `clip` and returns it with its duration and
+/// tint filled in. A strip that can't be made is not tried again.
 pub fn make_thumb(thumbs: &Path, mut clip: Clip) -> Result<Clip, String> {
     std::fs::create_dir_all(thumbs).map_err(|e| e.to_string())?;
-    let (png, dur) = cache_paths(thumbs, &clip);
+    let (png, info) = cache_paths(thumbs, &clip);
     let secs = uniclip_engine::thumbnail(&clip.path, &png)?;
-    let _ = std::fs::write(dur, format!("{secs:.2}"));
+    let strip = strip_path(&png);
+    let tint = uniclip_engine::preview_strip(&clip.path, &strip, PREVIEW_FRAMES).map(|[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}"));
+    let _ = std::fs::write(info, format!("{secs:.2}\n{}", tint.as_deref().unwrap_or("none")));
     clip.thumb = Some(png);
     clip.duration = Some(secs);
+    if let Ok(t) = tint {
+        clip.tint = Some(t);
+        clip.preview = Some(strip);
+    }
     Ok(clip)
 }
 

@@ -214,11 +214,19 @@
   }
   const needsEncode = $derived(speed !== 1 || crop !== 'none' || gains.some((g) => g !== 0 && g !== 100));
   const ticks = $derived(duration ? [0, 0.25, 0.5, 0.75, 1].map((f) => f * duration) : []);
+
+  // Hovering the trim bar shows that moment from the preview strip (library.rs makes 12 frames).
+  let peek = $state(null);
+  function hoverTrack(e) {
+    if (!duration) return;
+    const r = track.getBoundingClientRect();
+    peek = Math.min(duration, Math.max(0, ((e.clientX - r.left) / r.width) * duration));
+  }
 </script>
 
 <svelte:window onkeydown={onkey} />
 
-<div class="clip">
+<div class="clip" style:--tint={clip.tint ?? 'transparent'}>
   <header>
     <button class="back" onclick={onclose} aria-label="Back to Library">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
@@ -278,7 +286,14 @@
           <span class="grow"></span>
           <span class="range">{formatDuration(start)} to {formatDuration(end)} · {formatDuration(length)} long</span>
         </div>
-        <div class="track" bind:this={track} onpointerdown={(e) => drag(e, 'seek')} role="presentation">
+        <div class="track-wrap">
+        {#if peek != null && clip.preview}
+          <div class="peek" style:left={pct(peek)}>
+            <div class="peek-frame" style:background-image="url({convertFileSrc(clip.preview)})" style:background-position-x="{(Math.min(11, Math.floor((peek / duration) * 12)) / 11) * 100}%"></div>
+            <span>{formatDuration(peek)}</span>
+          </div>
+        {/if}
+        <div class="track" bind:this={track} onpointerdown={(e) => drag(e, 'seek')} onpointermove={hoverTrack} onpointerleave={() => (peek = null)} role="presentation">
           <canvas bind:this={strip} width="1138" height="64" aria-hidden="true"></canvas>
           <div class="shade" style:left="0" style:width={pct(start)}></div>
           <div class="shade" style:left={pct(end)} style:right="0"></div>
@@ -290,6 +305,7 @@
             <button class="marker" style:left={pct(m)} aria-label="Marker at {formatDuration(m)}" title="Marker at {formatDuration(m)}" onpointerdown={(e) => e.stopPropagation()} onclick={() => video && (video.currentTime = m)}></button>
           {/each}
           <div class="playhead" style:left={pct(time)}></div>
+        </div>
         </div>
         <div class="ticks">{#each ticks as t (t)}<span>{formatDuration(t)}</span>{/each}</div>
         <div class="nudges">
@@ -392,9 +408,42 @@
 </div>
 
 <style>
+  /* The clip's own color glows behind the page (tint from library.rs). */
   .clip {
     min-height: 100%;
-    background: var(--space);
+    background:
+      radial-gradient(ellipse 70% 480px at 45% 0%, color-mix(in srgb, var(--tint) 30%, transparent), transparent 75%),
+      var(--space);
+  }
+  .track-wrap {
+    position: relative;
+  }
+  .peek {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    translate: -50% 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    pointer-events: none;
+  }
+  .peek-frame {
+    width: 160px;
+    height: 90px;
+    border-radius: 8px;
+    border: 1px solid var(--line-2);
+    background-size: 1200% 100%;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+  .peek span {
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(5, 7, 13, 0.85);
+    color: #fff;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
   }
   header {
     height: 64px;
