@@ -27,6 +27,8 @@ struct Update {
     progress: f64,
     done: Option<PathBuf>,
     size: Option<u64>,
+    /// Bulk compress: how many files were copied.
+    count: Option<usize>,
     error: Option<String>,
 }
 
@@ -49,10 +51,10 @@ pub fn export(app: AppHandle, path: PathBuf, e: EditIn, kind: Kind, target_mb: u
     std::thread::Builder::new()
         .name("uniclip-export".into())
         .spawn(move || {
-            let r = run(&app, &path, e, kind, target_mb, overwrite, &encoders, &compressed);
+            let r = run(&app, &path, e, kind, target_mb, overwrite, &encoders, &compressed, &|p| p, true);
             RUNNING.store(false, Ordering::SeqCst);
             let u = match r {
-                Ok(out) => Update { progress: 1.0, size: std::fs::metadata(&out).ok().map(|m| m.len()), done: Some(out), error: None },
+                Ok(out) => Update { progress: 1.0, size: std::fs::metadata(&out).ok().map(|m| m.len()), done: Some(out), ..Default::default() },
                 Err(e) => Update { error: Some(e), ..Default::default() },
             };
             let _ = app.emit("export", u);
@@ -61,10 +63,47 @@ pub fn export(app: AppHandle, path: PathBuf, e: EditIn, kind: Kind, target_mb: u
         .map_err(|e| e.to_string())
 }
 
+/// Compresses whole clips one after another for Discord and copies them all to the clipboard.
+pub fn compress_many(app: AppHandle, paths: Vec<PathBuf>, target_mb: u32, encoders: Vec<String>) -> Result<(), String> {
+    if RUNNING.swap(true, Ordering::SeqCst) {
+        return Err("another export is still running".into());
+    }
+    CANCEL.store(false, Ordering::SeqCst);
+    let compressed = app.path().app_data_dir().map_err(|e| e.to_string())?.join("Compressed");
+    std::thread::Builder::new()
+        .name("uniclip-export".into())
+        .spawn(move || {
+            let n = paths.len().max(1) as f64;
+            let mut outs = Vec::new();
+            let mut err = None;
+            for (i, p) in paths.iter().enumerate() {
+                let whole = EditIn { start: 0.0, end: f64::MAX, gains: Vec::new(), crop: None, speed: 1.0 };
+                match run(&app, p, whole, Kind::Discord, target_mb, false, &encoders, &compressed, &|x| (i as f64 + x) / n, false) {
+                    Ok(o) => outs.push(o),
+                    Err(e) => {
+                        err = Some(format!("{}: {e}", p.file_stem().unwrap_or_default().to_string_lossy()));
+                        break;
+                    }
+                }
+            }
+            let refs: Vec<&Path> = outs.iter().map(|p| p.as_path()).collect();
+            let r = if refs.is_empty() { Ok(()) } else { copy_files_to_clipboard(&refs) };
+            RUNNING.store(false, Ordering::SeqCst);
+            let u = match err.or(r.err()) {
+                None => Update { progress: 1.0, size: Some(outs.iter().filter_map(|p| std::fs::metadata(p).ok()).map(|m| m.len()).sum()), count: Some(outs.len()), done: outs.first().cloned(), ..Default::default() },
+                Some(e) => Update { error: Some(e), count: Some(outs.len()), ..Default::default() },
+            };
+            let _ = app.emit("export", u);
+        })
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 #[allow(clippy::too_many_arguments)]
-fn run(app: &AppHandle, path: &Path, e: EditIn, kind: Kind, target_mb: u32, overwrite: bool, encoders: &[String], compressed: &Path) -> Result<PathBuf, String> {
+fn run(app: &AppHandle, path: &Path, e: EditIn, kind: Kind, target_mb: u32, overwrite: bool, encoders: &[String], compressed: &Path, scale: &dyn Fn(f64) -> f64, clipboard: bool) -> Result<PathBuf, String> {
     let info = edit::probe(path)?;
-    let edit = Edit { start: e.start.max(0.0), end: e.end.min(info.duration.max(e.end)), gains: e.gains, crop: e.crop, speed: e.speed };
+    let end = if info.duration > 0.0 { e.end.min(info.duration) } else { e.end };
+    let edit = Edit { start: e.start.max(0.0), end, gains: e.gains, crop: e.crop, speed: e.speed };
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let out = match kind {
         Kind::Discord => {
@@ -75,7 +114,7 @@ fn run(app: &AppHandle, path: &Path, e: EditIn, kind: Kind, target_mb: u32, over
         _ => unique(path.parent().unwrap_or(Path::new(".")), &format!("{stem} (Trim)")),
     };
     let mut progress = |p: f64| {
-        let _ = app.emit("export", Update { progress: p, ..Default::default() });
+        let _ = app.emit("export", Update { progress: scale(p), ..Default::default() });
     };
     // Every encoder the capture settings allow, then Windows' own as a last resort.
     let mut names: Vec<String> = encoders.to_vec();
@@ -117,7 +156,9 @@ fn run(app: &AppHandle, path: &Path, e: EditIn, kind: Kind, target_mb: u32, over
             if size > target {
                 return Err(format!("couldn't get it under {target_mb} MB; try a shorter trim"));
             }
-            copy_files_to_clipboard(&[&out])?;
+            if clipboard {
+                copy_files_to_clipboard(&[&out])?;
+            }
         }
     }
     if overwrite && kind != Kind::Discord {

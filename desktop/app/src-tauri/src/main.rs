@@ -8,6 +8,7 @@ mod games;
 mod library;
 mod editor;
 mod medal;
+mod meta;
 mod notify;
 mod overlay;
 mod settings;
@@ -63,6 +64,7 @@ struct AppState {
     settings_path: PathBuf,
     /// Library thumbnail cache.
     thumbs_dir: PathBuf,
+    meta: meta::Meta,
     thumbs_running: AtomicBool,
     pause_item: CheckMenuItem<tauri::Wry>,
     desktop_item: CheckMenuItem<tauri::Wry>,
@@ -267,6 +269,7 @@ fn rename_game(app: AppHandle, old: String, new: String) -> Result<String, Strin
     } else {
         std::fs::rename(&from, &to).map_err(|e| e.to_string())?;
     }
+    st.meta.moved(&from, &to);
     let mut s = st.settings.lock().unwrap();
     for v in s.game_names.values_mut().filter(|v| **v == old) {
         *v = new.clone();
@@ -458,7 +461,10 @@ fn list_clips(app: AppHandle) -> Vec<library::Clip> {
         let s = st.settings.lock().unwrap();
         (s.clips_dir.clone(), s.library_dirs.clone())
     };
-    let clips = library::scan(&dir, &st.thumbs_dir, &extra);
+    let mut clips = library::scan(&dir, &st.thumbs_dir, &extra);
+    for c in &mut clips {
+        c.meta = st.meta.get(&c.path);
+    }
     let missing: Vec<_> = clips.iter().filter(|c| c.thumb.is_none()).cloned().collect();
     if !missing.is_empty() && !st.thumbs_running.swap(true, Ordering::Relaxed) {
         let (app, thumbs) = (app.clone(), st.thumbs_dir.clone());
@@ -494,6 +500,64 @@ fn open_clip(app: AppHandle, path: String) -> Result<(), String> {
     std::process::Command::new("explorer").arg(p).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn set_meta(app: AppHandle, paths: Vec<String>, change: meta::Change) -> Result<(), String> {
+    let paths = paths.iter().map(|p| checked_clip(&app, p)).collect::<Result<Vec<_>, _>>()?;
+    state(&app).meta.change(&paths, &change)
+}
+
+#[tauri::command]
+fn list_collections(app: AppHandle) -> Vec<String> {
+    state(&app).meta.collections()
+}
+
+#[tauri::command]
+fn new_collection(app: AppHandle, name: String) -> Result<(), String> {
+    state(&app).meta.new_collection(&name)
+}
+
+#[tauri::command]
+fn delete_collection(app: AppHandle, name: String) -> Result<(), String> {
+    state(&app).meta.delete_collection(&name)
+}
+
+/// Moves clips to the Recycle Bin.
+#[tauri::command(async)]
+fn delete_clips(app: AppHandle, paths: Vec<String>) -> Result<(), String> {
+    let paths = paths.iter().map(|p| checked_clip(&app, p)).collect::<Result<Vec<_>, _>>()?;
+    library::recycle(&paths)?;
+    for p in &paths {
+        state(&app).meta.forget(p);
+    }
+    Ok(())
+}
+
+/// Moves clips into another game's folder (creating it), never overwriting a file there.
+#[tauri::command(async)]
+fn set_clip_game(app: AppHandle, paths: Vec<String>, game: String) -> Result<(), String> {
+    let game = games::folder_name(game.trim());
+    if game.is_empty() {
+        return Err("give the game a name".into());
+    }
+    let st = state(&app);
+    let dir = st.settings.lock().unwrap().clips_dir.join(&game);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    for p in paths {
+        let p = checked_clip(&app, &p)?;
+        let Some(name) = p.file_name() else { continue };
+        let to = dir.join(name);
+        if to == p {
+            continue;
+        }
+        if to.exists() {
+            return Err(format!("{} already has a file named {}", game, name.to_string_lossy()));
+        }
+        std::fs::rename(&p, &to).map_err(|e| e.to_string())?;
+        st.meta.moved(&p, &to);
+    }
+    Ok(())
+}
+
 #[tauri::command(async)]
 fn clip_info(app: AppHandle, path: String) -> Result<uniclip_engine::edit::Info, String> {
     uniclip_engine::edit::probe(&checked_clip(&app, &path)?)
@@ -510,6 +574,13 @@ fn export_clip(app: AppHandle, path: String, edit: editor::EditIn, kind: editor:
     let p = checked_clip(&app, &path)?;
     let encoders = state(&app).settings.lock().unwrap().encoders();
     editor::export(app, p, edit, kind, target_mb, overwrite, encoders)
+}
+
+#[tauri::command]
+fn compress_clips(app: AppHandle, paths: Vec<String>, target_mb: u32) -> Result<(), String> {
+    let paths = paths.iter().map(|p| checked_clip(&app, p)).collect::<Result<Vec<_>, _>>()?;
+    let encoders = state(&app).settings.lock().unwrap().encoders();
+    editor::compress_many(app, paths, target_mb, encoders)
 }
 
 #[tauri::command]
@@ -762,6 +833,7 @@ fn main() {
                 settings: Mutex::new(settings),
                 settings_path,
                 thumbs_dir: app.path().app_cache_dir()?.join("thumbs"),
+                meta: meta::Meta::load(app.path().app_data_dir()?.join("library.json")),
                 thumbs_running: AtomicBool::new(false),
                 pause_item: pause.clone(),
                 desktop_item: desktop.clone(),
@@ -828,9 +900,16 @@ fn main() {
             open_clip,
             show_clip,
             clip_info,
+            set_meta,
+            list_collections,
+            new_collection,
+            delete_collection,
+            delete_clips,
+            set_clip_game,
             compress_plan,
             export_clip,
             cancel_export,
+            compress_clips,
             copy_clip_file,
             get_settings,
             set_settings,
