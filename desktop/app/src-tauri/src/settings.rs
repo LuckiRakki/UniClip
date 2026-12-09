@@ -19,6 +19,8 @@ pub struct Settings {
     pub clips_dir: PathBuf,
     /// Warn when clips take more than this many GB; 0 means no limit. Clips are never deleted for it.
     pub storage_cap_gb: u32,
+    /// Folders indexed where they are (Medal "Leave in place"), shown in the Library too.
+    pub library_dirs: Vec<PathBuf>,
     /// Capture the main monitor when no game is running (off: the buffer waits for a game).
     pub desktop_clipping: bool,
     /// Game and system sound (everything the default speakers play), on its own track.
@@ -103,6 +105,7 @@ impl Default for Settings {
             encoder: "auto".into(),
             clips_dir: PathBuf::from(std::env::var("USERPROFILE").unwrap_or_default()).join("Videos").join("UniClip"),
             storage_cap_gb: 0,
+            library_dirs: Vec::new(),
             desktop_clipping: false,
             system_audio: true,
             mic: false,

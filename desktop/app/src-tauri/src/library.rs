@@ -24,6 +24,8 @@ pub struct Clip {
     pub path: PathBuf,
     /// "clip" or "shot" (a screenshot).
     pub kind: &'static str,
+    /// "uniclip", or "medal" for clips imported or indexed from Medal.
+    pub source: &'static str,
     /// The game folder the clip is in ("Fortnite", "Desktop"); "Other" for loose files.
     pub game: String,
     pub title: String,
@@ -35,35 +37,44 @@ pub struct Clip {
     pub thumb: Option<PathBuf>,
 }
 
-/// Every video and screenshot in `dir` and its direct subfolders, newest first.
-pub fn scan(dir: &Path, thumbs: &Path) -> Vec<Clip> {
+/// One library entry for the file at `p`, or None if it isn't a video or image.
+fn entry(p: PathBuf, game: &str, source: &'static str, thumbs: &Path) -> Option<Clip> {
+    let (is_video, is_shot) = (ext_in(&p, &VIDEO_EXTS), ext_in(&p, &IMAGE_EXTS));
+    let meta = std::fs::metadata(&p).ok()?;
+    if !(is_video || is_shot) || !meta.is_file() {
+        return None;
+    }
+    let modified = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
+    let mut clip = Clip {
+        title: p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default(),
+        game: game.to_string(),
+        size: meta.len(),
+        modified,
+        duration: None,
+        thumb: is_shot.then(|| p.clone()),
+        kind: if is_shot { "shot" } else { "clip" },
+        source,
+        path: p,
+    };
+    let (png, dur) = cache_paths(thumbs, &clip);
+    if is_video && png.exists() {
+        clip.thumb = Some(png);
+        clip.duration = std::fs::read_to_string(dur).ok().and_then(|s| s.trim().parse().ok());
+    }
+    Some(clip)
+}
+
+/// Every video and screenshot in `dir` and its direct subfolders, plus everything indexed in
+/// place under `extra` (Medal folders), newest first.
+pub fn scan(dir: &Path, thumbs: &Path, extra: &[PathBuf]) -> Vec<Clip> {
+    let imported = crate::medal::imported(dir);
     let mut clips = Vec::new();
     let mut visit = |folder: &Path, game: &str| {
         let Ok(entries) = std::fs::read_dir(folder) else { return };
         for e in entries.flatten() {
             let p = e.path();
-            let (is_video, is_shot) = (ext_in(&p, &VIDEO_EXTS), ext_in(&p, &IMAGE_EXTS));
-            let Ok(meta) = e.metadata() else { continue };
-            if !(is_video || is_shot) || !meta.is_file() {
-                continue;
-            }
-            let modified = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
-            let mut clip = Clip {
-                title: p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default(),
-                game: game.to_string(),
-                size: meta.len(),
-                modified,
-                duration: None,
-                thumb: is_shot.then(|| p.clone()),
-                kind: if is_shot { "shot" } else { "clip" },
-                path: p,
-            };
-            let (png, dur) = cache_paths(thumbs, &clip);
-            if is_video && png.exists() {
-                clip.thumb = Some(png);
-                clip.duration = std::fs::read_to_string(dur).ok().and_then(|s| s.trim().parse().ok());
-            }
-            clips.push(clip);
+            let source = if imported.contains(&crate::medal::rel(dir, &p)) { "medal" } else { "uniclip" };
+            clips.extend(entry(p, game, source, thumbs));
         }
     };
     visit(dir, "Other");
@@ -72,6 +83,11 @@ pub fn scan(dir: &Path, thumbs: &Path) -> Vec<Clip> {
             if e.file_type().is_ok_and(|t| t.is_dir()) {
                 visit(&e.path(), &e.file_name().to_string_lossy());
             }
+        }
+    }
+    for root in extra {
+        for (game, p) in crate::medal::files(root) {
+            clips.extend(entry(p, &game, "medal", thumbs));
         }
     }
     clips.sort_by(|a, b| b.modified.cmp(&a.modified));
@@ -119,10 +135,12 @@ pub fn make_thumb(thumbs: &Path, mut clip: Clip) -> Result<Clip, String> {
     Ok(clip)
 }
 
-/// True if `path` is a video or screenshot inside the clips folder (the only files the UI may open).
-pub fn is_clip(dir: &Path, path: &Path) -> bool {
-    let (Ok(dir), Ok(path)) = (dir.canonicalize(), path.canonicalize()) else { return false };
-    path.starts_with(dir) && (ext_in(&path, &VIDEO_EXTS) || ext_in(&path, &IMAGE_EXTS))
+/// True if `path` is a video or screenshot inside the clips folder or an indexed folder
+/// (the only files the UI may open).
+pub fn is_clip(dirs: &[&Path], path: &Path) -> bool {
+    let Ok(path) = path.canonicalize() else { return false };
+    let inside = dirs.iter().any(|d| d.canonicalize().is_ok_and(|d| path.starts_with(d)));
+    inside && (ext_in(&path, &VIDEO_EXTS) || ext_in(&path, &IMAGE_EXTS))
 }
 
 #[cfg(test)]
@@ -147,15 +165,15 @@ mod tests {
         std::fs::write(dir.join("loose.MP4"), b"xy").unwrap();
         std::fs::write(dir.join("notes.txt"), b"no").unwrap();
         std::fs::write(dir.join("Fortnite").join("Fortnite - 2.png"), b"p").unwrap();
-        let clips = scan(&dir, &dir.join("thumbs"));
+        let clips = scan(&dir, &dir.join("thumbs"), &[]);
         let mut games: Vec<_> = clips.iter().map(|c| (c.game.as_str(), c.title.as_str())).collect();
         games.sort();
         assert_eq!(games, [("Fortnite", "Fortnite - 1"), ("Fortnite", "Fortnite - 2"), ("Other", "loose")]);
         let shot = clips.iter().find(|c| c.kind == "shot").unwrap();
         assert_eq!(shot.thumb.as_deref(), Some(shot.path.as_path()));
-        assert!(is_clip(&dir, &dir.join("Fortnite").join("Fortnite - 1.mp4")));
-        assert!(!is_clip(&dir, &dir.join("notes.txt")));
-        assert!(!is_clip(&dir.join("Fortnite"), &dir.join("loose.MP4")));
+        assert!(is_clip(&[&dir], &dir.join("Fortnite").join("Fortnite - 1.mp4")));
+        assert!(!is_clip(&[&dir], &dir.join("notes.txt")));
+        assert!(!is_clip(&[&dir.join("Fortnite")], &dir.join("loose.MP4")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

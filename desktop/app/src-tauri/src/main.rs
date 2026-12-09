@@ -6,6 +6,7 @@
 
 mod games;
 mod library;
+mod medal;
 mod overlay;
 mod settings;
 mod sound;
@@ -133,7 +134,8 @@ fn check_storage(app: &AppHandle) {
         let s = st.settings.lock().unwrap();
         (s.clips_dir.clone(), s.storage_cap_gb)
     };
-    let used: u64 = library::scan(&dir, &st.thumbs_dir).iter().map(|c| c.size).sum();
+    // Only the clips folder counts toward the limit; indexed folders live elsewhere.
+    let used: u64 = library::scan(&dir, &st.thumbs_dir, &[]).iter().map(|c| c.size).sum();
     let warning = library::storage_warning(used, library::free_bytes(&dir), cap);
     let old = st.status.lock().unwrap().storage_warning.clone();
     if warning != old {
@@ -270,6 +272,45 @@ fn rename_game(app: AppHandle, old: String, new: String) -> Result<String, Strin
     Ok(new)
 }
 
+/// The Medal folder to offer: `dir` if given, else Medal's default; None if there's nothing to import.
+#[tauri::command(async)]
+fn medal_find(dir: Option<String>) -> Option<medal::Found> {
+    let dir = dir.map(PathBuf::from).or_else(medal::default_dir)?;
+    let found = medal::find(&dir);
+    (found.count > 0).then_some(found)
+}
+
+#[tauri::command(async)]
+fn medal_pick(app: AppHandle) -> Option<medal::Found> {
+    let dir = app.dialog().file().blocking_pick_folder()?.into_path().ok()?;
+    Some(medal::find(&dir))
+}
+
+/// Imports in the background; progress arrives as "medal" events, the last one with `finished`.
+#[tauri::command]
+fn medal_import(app: AppHandle, dir: String, mode: medal::Mode) {
+    std::thread::spawn(move || {
+        let root = PathBuf::from(dir);
+        let clips_dir = state(&app).settings.lock().unwrap().clips_dir.clone();
+        let emit = |p: &medal::Progress, finished: bool| {
+            let _ = app.emit("medal", serde_json::json!({ "progress": p, "finished": finished }));
+        };
+        let result = medal::import(&root, &clips_dir, mode, |p| emit(p, false));
+        if mode == medal::Mode::Leave {
+            let st = state(&app);
+            let mut s = st.settings.lock().unwrap();
+            if !s.library_dirs.contains(&root) {
+                s.library_dirs.push(root);
+                let _ = s.save(&st.settings_path);
+            }
+            drop(s);
+            allow_assets(&app);
+        }
+        check_storage(&app);
+        emit(&result, true);
+    });
+}
+
 /// What should be captured now: the current game while it runs, else a new foreground game,
 /// else the desktop if Desktop clipping is on.
 fn wanted_source(app: &AppHandle) -> Source {
@@ -372,15 +413,21 @@ fn open_clips_folder(app: AppHandle) -> Result<(), String> {
 fn allow_assets(app: &AppHandle) {
     let st = state(app);
     let scope = app.asset_protocol_scope();
-    let _ = scope.allow_directory(&st.settings.lock().unwrap().clips_dir, true);
+    let s = st.settings.lock().unwrap();
+    for dir in std::iter::once(&s.clips_dir).chain(&s.library_dirs) {
+        let _ = scope.allow_directory(dir, true);
+    }
     let _ = scope.allow_directory(&st.thumbs_dir, true);
 }
 
 #[tauri::command(async)]
 fn list_clips(app: AppHandle) -> Vec<library::Clip> {
     let st = state(&app);
-    let dir = st.settings.lock().unwrap().clips_dir.clone();
-    let clips = library::scan(&dir, &st.thumbs_dir);
+    let (dir, extra) = {
+        let s = st.settings.lock().unwrap();
+        (s.clips_dir.clone(), s.library_dirs.clone())
+    };
+    let clips = library::scan(&dir, &st.thumbs_dir, &extra);
     let missing: Vec<_> = clips.iter().filter(|c| c.thumb.is_none()).cloned().collect();
     if !missing.is_empty() && !st.thumbs_running.swap(true, Ordering::Relaxed) {
         let (app, thumbs) = (app.clone(), st.thumbs_dir.clone());
@@ -401,9 +448,10 @@ fn list_clips(app: AppHandle) -> Vec<library::Clip> {
 }
 
 fn checked_clip(app: &AppHandle, path: &str) -> Result<PathBuf, String> {
-    let dir = state(app).settings.lock().unwrap().clips_dir.clone();
+    let s = state(app).settings.lock().unwrap().clone();
+    let dirs: Vec<&std::path::Path> = std::iter::once(&s.clips_dir).chain(&s.library_dirs).map(|d| d.as_path()).collect();
     let p = PathBuf::from(path);
-    if library::is_clip(&dir, &p) { Ok(p) } else { Err("not a clip in the clips folder".into()) }
+    if library::is_clip(&dirs, &p) { Ok(p) } else { Err("not a clip in the clips folder".into()) }
 }
 
 #[tauri::command]
@@ -429,11 +477,12 @@ fn get_settings(app: AppHandle) -> Settings {
 fn set_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
     let mut settings = settings.validated()?;
     let st = state(&app);
-    // Hotkeys and game names change only through set_hotkey and rename_game.
+    // Hotkeys, game names and indexed folders change only through their own commands.
     {
         let cur = st.settings.lock().unwrap();
         settings.hotkeys = cur.hotkeys.clone();
         settings.game_names = cur.game_names.clone();
+        settings.library_dirs = cur.library_dirs.clone();
     }
     let old = std::mem::replace(&mut *st.settings.lock().unwrap(), settings.clone());
     settings.save(&st.settings_path).map_err(|e| e.to_string())?;
@@ -723,6 +772,9 @@ fn main() {
             get_hotkeys,
             set_hotkey,
             rename_game,
+            medal_find,
+            medal_pick,
+            medal_import,
             suspend_hotkeys
         ])
         .build(tauri::generate_context!())
