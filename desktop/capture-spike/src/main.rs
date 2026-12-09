@@ -15,6 +15,7 @@ struct Args {
     clip_secs: u32,
     fps: u32,
     mbps: u32,
+    max_height: u32,
     encoder: String,
     out: PathBuf,
     /// Also save a clip every N seconds (scripted tests and benchmarks).
@@ -24,7 +25,7 @@ struct Args {
 fn usage() -> ! {
     eprintln!(
         "usage: uniclip-spike [--window <title part> | --monitor] [--mode disk|ram] [--clip-secs 30]\n\
-         \x20                    [--fps 60] [--mbps 20] [--encoder h264_amf|h264_nvenc] [--out <dir>]\n\
+         \x20                    [--fps 60] [--mbps 20] [--max-height 1080] [--encoder h264_amf|h264_nvenc] [--out <dir>]\n\
          \x20                    [--save-every <secs>]\n\
          \x20      uniclip-spike --list\n\
          Alt+F10 saves the last --clip-secs seconds. Ctrl+C quits."
@@ -39,6 +40,7 @@ fn parse_args() -> Args {
         clip_secs: 30,
         fps: 60,
         mbps: 20,
+        max_height: 0,
         encoder: "h264_amf".into(),
         out: PathBuf::from(std::env::var("USERPROFILE").unwrap_or_default()).join("Videos").join("UniClip-spike"),
         save_every: None,
@@ -58,6 +60,7 @@ fn parse_args() -> Args {
             "--mode" => a.mode = match v().as_str() { "disk" => Mode::Disk, "ram" => Mode::Ram, _ => usage() },
             "--clip-secs" => a.clip_secs = v().parse().unwrap_or_else(|_| usage()),
             "--fps" => a.fps = v().parse().unwrap_or_else(|_| usage()),
+            "--max-height" => a.max_height = v().parse().unwrap_or_else(|_| usage()),
             "--mbps" => a.mbps = v().parse().unwrap_or_else(|_| usage()),
             "--encoder" => a.encoder = v(),
             "--out" => a.out = v().into(),
@@ -86,6 +89,7 @@ fn run(args: Args) -> Result<(), String> {
         clip_secs: args.clip_secs,
         fps: args.fps,
         mbps: args.mbps,
+        max_height: args.max_height,
         encoder: args.encoder.clone(),
         out_dir: args.out.clone(),
         name: "UniClip".into(),

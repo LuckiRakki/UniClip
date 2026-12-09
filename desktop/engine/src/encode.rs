@@ -34,15 +34,95 @@ pub struct Encoder {
     last_pts: i64,
     next_key: i64,
     gop: i64,
+    /// Set when the output size differs from the capture: scales on the GPU before encoding.
+    scaler: Option<Scaler>,
+}
+
+/// GPU scaling with the D3D11 video processor (the fixed-function unit video players use).
+struct Scaler {
+    video: ID3D11VideoContext,
+    processor: ID3D11VideoProcessor,
+    input: ID3D11VideoProcessorInputView,
+    output: ID3D11VideoProcessorOutputView,
+    scaled: ID3D11Texture2D,
+}
+
+impl Scaler {
+    /// `src` is the texture every frame arrives in (the engine's own copy); it must stay the same.
+    fn new(device: &ID3D11Device, d3d: &ID3D11DeviceContext, src: &ID3D11Texture2D, width: u32, height: u32, fps: u32) -> windows::core::Result<Self> {
+        use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_RATIONAL, DXGI_SAMPLE_DESC};
+        unsafe {
+            let mut sd = D3D11_TEXTURE2D_DESC::default();
+            src.GetDesc(&mut sd);
+            let vdev: ID3D11VideoDevice = device.cast()?;
+            let rate = DXGI_RATIONAL { Numerator: fps, Denominator: 1 };
+            let content = D3D11_VIDEO_PROCESSOR_CONTENT_DESC {
+                InputFrameFormat: D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE,
+                InputFrameRate: rate,
+                InputWidth: sd.Width,
+                InputHeight: sd.Height,
+                OutputFrameRate: rate,
+                OutputWidth: width,
+                OutputHeight: height,
+                Usage: D3D11_VIDEO_USAGE_PLAYBACK_NORMAL,
+            };
+            let en = vdev.CreateVideoProcessorEnumerator(&content)?;
+            let processor = vdev.CreateVideoProcessor(&en, 0)?;
+            let desc = D3D11_TEXTURE2D_DESC {
+                Width: width,
+                Height: height,
+                MipLevels: 1,
+                ArraySize: 1,
+                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                Usage: D3D11_USAGE_DEFAULT,
+                BindFlags: D3D11_BIND_RENDER_TARGET.0 as u32,
+                ..Default::default()
+            };
+            let mut scaled = None;
+            device.CreateTexture2D(&desc, None, Some(&mut scaled))?;
+            let scaled = scaled.unwrap();
+            let iv = D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC { FourCC: 0, ViewDimension: D3D11_VPIV_DIMENSION_TEXTURE2D, Anonymous: D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC_0 { Texture2D: D3D11_TEX2D_VPIV { MipSlice: 0, ArraySlice: 0 } } };
+            let mut input = None;
+            vdev.CreateVideoProcessorInputView(src, &en, &iv, Some(&mut input))?;
+            let ov = D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC { ViewDimension: D3D11_VPOV_DIMENSION_TEXTURE2D, Anonymous: D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC_0 { Texture2D: D3D11_TEX2D_VPOV { MipSlice: 0 } } };
+            let mut output = None;
+            vdev.CreateVideoProcessorOutputView(&scaled, &en, &ov, Some(&mut output))?;
+            Ok(Self { video: d3d.cast()?, processor, input: input.unwrap(), output: output.unwrap(), scaled })
+        }
+    }
+
+    fn scale(&self) -> windows::core::Result<()> {
+        let stream = D3D11_VIDEO_PROCESSOR_STREAM { Enable: true.into(), pInputSurface: std::mem::ManuallyDrop::new(Some(self.input.clone())), ..Default::default() };
+        let streams = [stream];
+        let r = unsafe { self.video.VideoProcessorBlt(&self.processor, &self.output, 0, &streams) };
+        let [mut stream] = streams;
+        unsafe { std::mem::ManuallyDrop::drop(&mut stream.pInputSurface) };
+        r
+    }
+}
+
+/// Output size for a capture of `w`x`h` limited to `max_height` lines (0 = no limit): keeps the
+/// aspect ratio, never upscales, even dimensions.
+pub fn output_size(w: u32, h: u32, max_height: u32) -> (u32, u32) {
+    if max_height == 0 || h <= max_height {
+        return (w & !1, h & !1);
+    }
+    let ow = (w as u64 * max_height as u64 / h as u64) as u32;
+    (ow & !1, max_height & !1)
 }
 
 // The raw FFmpeg pointers are only ever used from the capture thread that owns the Encoder.
 unsafe impl Send for Encoder {}
 
 impl Encoder {
-    pub fn new(device: &ID3D11Device, d3d: &ID3D11DeviceContext, width: u32, height: u32, fps: u32, bitrate: i64, name: &str) -> Result<Self, String> {
+    /// Encodes frames of `src` at `max_height` lines or less (0 = the capture's own size).
+    pub fn new(device: &ID3D11Device, d3d: &ID3D11DeviceContext, src: &ID3D11Texture2D, max_height: u32, fps: u32, bitrate: i64, name: &str) -> Result<Self, String> {
+        let mut sd = D3D11_TEXTURE2D_DESC::default();
+        unsafe { src.GetDesc(&mut sd) };
         // Most encoders want even dimensions.
-        let (width, height) = (width & !1, height & !1);
+        let (width, height) = output_size(sd.Width, sd.Height, max_height);
+        let scaler = if height < sd.Height & !1 { Some(Scaler::new(device, d3d, src, width, height, fps).map_err(|e| format!("scaler: {e}"))?) } else { None };
         unsafe {
             let device_ref = ff::av_hwdevice_ctx_alloc(ff::AVHWDeviceType::AV_HWDEVICE_TYPE_D3D11VA);
             if device_ref.is_null() {
@@ -101,7 +181,7 @@ impl Encoder {
             }
             check(ff::avcodec_open2(ctx, codec, null_mut()), &format!("opening {name} at {width}x{height}"))?;
 
-            Ok(Self { ctx, frames_ref, device_ref, pkt: ff::av_packet_alloc(), d3d: d3d.clone(), width, height, fps, last_pts: -1, next_key: 0, gop: (*ctx).gop_size as i64 })
+            Ok(Self { ctx, frames_ref, device_ref, pkt: ff::av_packet_alloc(), d3d: d3d.clone(), width, height, fps, last_pts: -1, next_key: 0, gop: (*ctx).gop_size as i64, scaler })
         }
     }
 
@@ -131,6 +211,13 @@ impl Encoder {
                 let dst_raw = (*frame).data[0] as *mut c_void;
                 let index = (*frame).data[1] as usize as u32;
                 let dst = ID3D11Resource::from_raw_borrowed(&dst_raw).ok_or("null encoder texture")?;
+                let src = match &self.scaler {
+                    Some(sc) => {
+                        sc.scale().map_err(|e| format!("scale: {e}"))?;
+                        &sc.scaled
+                    }
+                    None => src,
+                };
                 let mut desc = D3D11_TEXTURE2D_DESC::default();
                 src.GetDesc(&mut desc);
                 // shortcut: a resized window is cropped/padded to the start size, re-create the encoder in Phase 1.
@@ -182,5 +269,48 @@ impl Drop for Encoder {
             ff::av_buffer_unref(&mut self.frames_ref);
             ff::av_buffer_unref(&mut self.device_ref);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn output_sizes() {
+        use super::output_size;
+        assert_eq!(output_size(2560, 1440, 0), (2560, 1440));
+        assert_eq!(output_size(2560, 1440, 1080), (1920, 1080));
+        assert_eq!(output_size(1920, 1080, 1440), (1920, 1080)); // never upscales
+        assert_eq!(output_size(3440, 1440, 720), (1720, 720));
+        assert_eq!(output_size(787, 493, 0), (786, 492));
+    }
+
+    /// Scales a 1280x720 texture to 360 lines on this PC's GPU and encodes a few frames.
+    #[test]
+    fn scales_before_encoding() {
+        use super::*;
+        use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC};
+        let (device, d3d) = crate::capture::create_device().unwrap();
+        let desc = D3D11_TEXTURE2D_DESC {
+            Width: 1280,
+            Height: 720,
+            MipLevels: 1,
+            ArraySize: 1,
+            Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            Usage: D3D11_USAGE_DEFAULT,
+            BindFlags: (D3D11_BIND_RENDER_TARGET.0 | D3D11_BIND_SHADER_RESOURCE.0) as u32,
+            ..Default::default()
+        };
+        let mut src = None;
+        unsafe { device.CreateTexture2D(&desc, None, Some(&mut src)) }.unwrap();
+        let src = src.unwrap();
+        let encoder = ["h264_amf", "h264_nvenc", "h264_qsv"].into_iter().find_map(|n| Encoder::new(&device, &d3d, &src, 360, 30, 2_000_000, n).ok());
+        let Some(mut enc) = encoder else { return eprintln!("no hardware encoder here; skipped") };
+        assert!(matches!(enc.track().kind, TrackKind::Video { width: 640, height: 360, .. }));
+        let mut packets = 0;
+        for pts in 0..10 {
+            enc.encode(&src, pts, pts == 0, &mut |_| packets += 1).unwrap();
+        }
+        assert!(packets > 0);
     }
 }
