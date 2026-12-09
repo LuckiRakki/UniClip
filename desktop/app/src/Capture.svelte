@@ -14,7 +14,8 @@
   ];
   const lengths = [15, 30, 60, 120, 300];
   const audioSources = [
-    { on: 'system_audio', vol: 'system_volume', label: 'Game and system sound', hint: 'Default output, including Discord' },
+    { on: 'system_audio', vol: 'system_volume', label: 'Game and System Sound', hint: 'Default output' },
+    { on: 'discord_audio', vol: 'discord_volume', label: 'Discord', hint: 'Voice chat on its own track when Discord is open' },
     { on: 'mic', vol: 'mic_volume', label: 'Microphone', hint: 'Default input' },
   ];
 
