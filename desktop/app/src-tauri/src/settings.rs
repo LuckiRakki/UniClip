@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! User settings, stored as JSON in %APPDATA%\app.uniclip.desktop\settings.json.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -28,6 +29,8 @@ pub struct Settings {
     pub hotkeys: Hotkeys,
     /// Play a short chime when a clip is saved.
     pub save_sound: bool,
+    /// User renames: detected game name (or its folder name) to the name the user picked.
+    pub game_names: BTreeMap<String, String>,
 }
 
 /// Global hotkeys in the global-shortcut plugin's format ("alt+F10", "ctrl+shift+KeyM"); "" is unbound.
@@ -92,6 +95,7 @@ impl Default for Settings {
             mic_volume: 100,
             hotkeys: Hotkeys::default(),
             save_sound: true,
+            game_names: BTreeMap::new(),
         }
     }
 }
