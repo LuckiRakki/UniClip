@@ -21,6 +21,7 @@ pub fn show(app: &AppHandle, at: PhysicalPosition<f64>) {
         .skip_taskbar(true)
         .visible(false)
         .build()
+        .map_err(|e| eprintln!("tray menu: {e}"))
     else {
         return;
     };
@@ -33,14 +34,22 @@ pub fn show(app: &AppHandle, at: PhysicalPosition<f64>) {
         y = y.clamp(p.y, p.y + s.height as i32 - ht);
     }
     let _ = w.set_position(PhysicalPosition::new(x, y));
-    // Close on losing focus, but only after it had focus: Windows can send a focus-lost
-    // while the window is still being shown, which would close it at once.
+    // Close when it loses focus to another app. Windows also sends a focus-lost while focus
+    // moves into the window's own webview (right after it opens), so wait a moment and check
+    // that focus really went elsewhere.
     let app2 = app.clone();
-    let had_focus = std::sync::atomic::AtomicBool::new(false);
-    w.on_window_event(move |e| match e {
-        WindowEvent::Focused(true) => had_focus.store(true, std::sync::atomic::Ordering::Relaxed),
-        WindowEvent::Focused(false) if had_focus.load(std::sync::atomic::Ordering::Relaxed) => close(&app2),
-        _ => {}
+    w.on_window_event(move |e| {
+        if let WindowEvent::Focused(false) = e {
+            let app = app2.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                if let Some(w) = app.get_webview_window(LABEL) {
+                    if !w.is_focused().unwrap_or(false) {
+                        close(&app);
+                    }
+                }
+            });
+        }
     });
     let _ = w.show();
     let _ = w.set_focus();
