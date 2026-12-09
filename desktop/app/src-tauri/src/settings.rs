@@ -48,6 +48,8 @@ pub struct Settings {
     pub carousel: bool,
     pub carousel_auto: bool,
     pub carousel_muted: bool,
+    /// Paused with its pause button; stays paused across tabs and restarts.
+    pub carousel_paused: bool,
     /// Setup was finished or skipped. Settings files from before the wizard count as done.
     #[serde(default = "done")]
     pub first_run_done: bool,
@@ -149,7 +151,9 @@ impl Default for Settings {
             theme: "midnight".into(),
             carousel: true,
             carousel_auto: true,
-            carousel_muted: true,
+            // A new install's Carousel plays with sound on.
+            carousel_muted: false,
+            carousel_paused: false,
             game_names: BTreeMap::new(),
             pinned_games: Vec::new(),
             // Common password managers; the list is the user's to change.

@@ -11,16 +11,22 @@
   let range = $state('week');
   let ci = $state(0);
   let progress = $state(0);
-  let paused = $state(false);
+  let paused = $state(settings.value?.carousel_paused ?? false);
   let active = $state(document.hasFocus() && !document.hidden);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let auto = $state(!reduced && (settings.value?.carousel_auto ?? true));
-  let muted = $state(settings.value?.carousel_muted ?? true);
+  let muted = $state(settings.value?.carousel_muted ?? false);
   // Scrolling over the Carousel sets its volume (until the app closes); 0% mutes.
   let volume = $state(0.6);
+  // The level shows on the mute button while you change it, then fades.
+  let showLevel = $state(false);
+  let levelTimer;
   function wheel(e) {
     e.preventDefault();
     volume = Math.round(Math.max(0, Math.min(1, volume - e.deltaY * 0.0008)) * 100) / 100;
+    showLevel = true;
+    clearTimeout(levelTimer);
+    levelTimer = setTimeout(() => (showLevel = false), 1200);
     if (muted !== (volume === 0)) {
       muted = volume === 0;
       saveSettings({ carousel_muted: muted });
@@ -146,12 +152,12 @@
         </button>
       {/each}
       {#if next && progress > 0.6}<video class="pre" src={convertFileSrc(next.path)} preload="auto" muted aria-hidden="true"></video>{/if}
-      <button class="play" onclick={() => (paused = !paused)} aria-label={paused ? 'Play' : 'Pause'} title={paused ? 'Play' : 'Pause'}>
+      <button class="play" onclick={() => ((paused = !paused), saveSettings({ carousel_paused: paused }))} aria-label={paused ? 'Play' : 'Pause'} title={paused ? 'Play' : 'Pause'}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{#if paused}<path d="M7 5v14l12-7z" />{:else}<path d="M6 5h4v14H6zM14 5h4v14h-4z" />{/if}</svg>
       </button>
       <button class="mute" onclick={toggleMute} aria-label={muted ? 'Turn sound on' : 'Mute'} title="Scroll over the Carousel to change the volume">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d={muted ? 'M16 9l5 6M21 9l-5 6' : 'M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12'} /></svg>
-        {muted ? 'Muted' : `${Math.round(volume * 100)}%`}
+        <span class="lvl">{muted ? 'Muted' : 'Sound On'}<b class:show={showLevel && !muted}>{Math.round(volume * 100)}%</b></span>
       </button>
       <div class="dots" role="tablist" aria-label="Choose clip">
         {#each list as c, i (c.path)}
@@ -383,6 +389,23 @@
     display: flex;
     align-items: center;
     gap: 6px;
+  }
+  .lvl {
+    position: relative;
+  }
+  .lvl b {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(5, 7, 13, 0.95);
+    font-weight: 600;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+  }
+  .lvl b.show {
+    opacity: 1;
+    transition: none;
   }
   .dots {
     position: absolute;
