@@ -24,7 +24,7 @@
 
   let query = $state('');
   let game = $state('');
-  let desktopOnly = $state(false);
+  let filter = $state('all');
   let sort = $state(0);
 
   const sorts = [
@@ -39,13 +39,19 @@
     for (const c of clips) counts.set(c.game, (counts.get(c.game) ?? 0) + 1);
     return [...counts].sort((a, b) => a[0].localeCompare(b[0]));
   });
-  let desktopCount = $derived(clips.filter((c) => c.game === 'Desktop').length);
+  const filters = [
+    ['all', 'All', () => true],
+    ['clips', 'Clips', (c) => c.kind === 'clip'],
+    ['shots', 'Screenshots', (c) => c.kind === 'shot'],
+    ['desktop', 'Desktop', (c) => c.game === 'Desktop'],
+  ];
+  let counts = $derived(Object.fromEntries(filters.map(([id, , test]) => [id, clips.filter(test).length])));
   let total = $derived(clips.reduce((n, c) => n + c.size, 0));
 
   let shown = $derived.by(() => {
     const q = query.trim().toLowerCase();
     return clips
-      .filter((c) => (!game || c.game === game) && (!desktopOnly || c.game === 'Desktop'))
+      .filter((c) => (!game || c.game === game) && filters.find((f) => f[0] === filter)[2](c))
       .filter((c) => !q || c.title.toLowerCase().includes(q) || c.game.toLowerCase().includes(q))
       .sort(sorts[sort][1]);
   });
@@ -74,7 +80,7 @@
   <div class="page-head">
     <div>
       <h1>Library</h1>
-      <span class="sub">{clips.length} {clips.length === 1 ? 'clip' : 'clips'} · {formatSize(total)}</span>
+      <span class="sub">{clips.length} {clips.length === 1 ? 'item' : 'items'} · {formatSize(total)}</span>
     </div>
     <select class="ghost" bind:value={game} aria-label="Game">
       <option value="">All games</option>
@@ -101,10 +107,11 @@
   {/if}
 
   <div class="chips" role="group" aria-label="Filter">
-    <button class:on={!desktopOnly} aria-pressed={!desktopOnly} onclick={() => (desktopOnly = false)}>All {clips.length}</button>
-    {#if desktopCount}
-      <button class:on={desktopOnly} aria-pressed={desktopOnly} onclick={() => (desktopOnly = true)}>Desktop {desktopCount}</button>
-    {/if}
+    {#each filters as [id, label] (id)}
+      {#if id === 'all' || counts[id]}
+        <button class:on={filter === id} aria-pressed={filter === id} onclick={() => (filter = id)}>{label} {counts[id]}</button>
+      {/if}
+    {/each}
   </div>
 
   {#if clips.length === 0}

@@ -101,6 +101,15 @@ fn on_engine_event(app: AppHandle) -> uniclip_engine::OnEvent {
             let _ = app.notification().builder().title("Clip saved").body(name).show();
             set_status(&app, |s| s.last_clip = Some(p.display().to_string()));
         }
+        Event::Screenshot(p) => {
+            if state(&app).settings.lock().unwrap().save_sound {
+                sound::play_saved();
+            }
+            set_status(&app, |s| s.last_clip = Some(p.display().to_string()));
+        }
+        Event::ScreenshotFailed(e) => {
+            let _ = app.notification().builder().title("Screenshot not saved").body(&e).show();
+        }
         Event::SaveFailed(e) => {
             let _ = app.notification().builder().title("Clip not saved").body(&e).show();
             set_status(&app, |s| s.detail = Some(format!("Clip save failed: {e}")));
@@ -467,6 +476,11 @@ fn pretty_combo(combo: &str) -> String {
 fn run_action(app: &AppHandle, action: &str) {
     match action {
         "save_clip" => save_now(app),
+        "screenshot" => {
+            if let Some(e) = &*state(app).engine.lock().unwrap() {
+                e.screenshot();
+            }
+        }
         "open_app" => open_window(app),
         "pause" => {
             let paused = state(app).status.lock().unwrap().paused;
