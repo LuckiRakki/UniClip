@@ -16,6 +16,16 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let auto = $state(!reduced && (settings.value?.carousel_auto ?? true));
   let muted = $state(settings.value?.carousel_muted ?? true);
+  // Scrolling over the Carousel sets its volume (until the app closes); 0% mutes.
+  let volume = $state(0.6);
+  function wheel(e) {
+    e.preventDefault();
+    volume = Math.round(Math.max(0, Math.min(1, volume - e.deltaY * 0.0008)) * 100) / 100;
+    if (muted !== (volume === 0)) {
+      muted = volume === 0;
+      saveSettings({ carousel_muted: muted });
+    }
+  }
   let video = $state();
 
   // Pinned first, then favorites, clips with markers, most shared and watched; newest breaks ties.
@@ -74,6 +84,7 @@
   }
   function toggleMute() {
     muted = !muted;
+    if (!muted && volume === 0) volume = 0.6;
     saveSettings({ carousel_muted: muted });
   }
   function toggleAuto() {
@@ -104,7 +115,7 @@
       <button class="ctl sq" onclick={() => go(ci - 1)} aria-label="Previous clip">‹</button>
       <button class="ctl sq" onclick={() => go(ci + 1)} aria-label="Next clip">›</button>
     </div>
-    <div class="stage" role="group">
+    <div class="stage" role="group" onwheel={wheel}>
       <div class="amb" aria-hidden="true" style:background="radial-gradient(ellipse 60% 70% at 50% 50%, {cur?.tint ?? '#3a46a8'}, transparent 70%)"></div>
       {#each list as c, i (c.path)}
         {@const off = offset(i)}
@@ -122,7 +133,7 @@
         >
           {#if c.thumb}<img src={convertFileSrc(c.thumb)} alt="" />{/if}
           {#if off === 0}
-            <video bind:this={video} src={convertFileSrc(c.path)} {muted} playsinline preload="auto" onloadedmetadata={started} ontimeupdate={tick}></video>
+            <video bind:this={video} src={convertFileSrc(c.path)} {muted} bind:volume playsinline preload="auto" onloadedmetadata={started} ontimeupdate={tick}></video>
           {/if}
           <span class="fade"></span>
           <span class="badge"><i></i>{off === 0 ? (playing ? 'Playing Highlight' : 'Paused on Highlight') : 'Up Next'}</span>
@@ -138,9 +149,9 @@
       <button class="play" onclick={() => (paused = !paused)} aria-label={paused ? 'Play' : 'Pause'} title={paused ? 'Play' : 'Pause'}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{#if paused}<path d="M7 5v14l12-7z" />{:else}<path d="M6 5h4v14H6zM14 5h4v14h-4z" />{/if}</svg>
       </button>
-      <button class="mute" onclick={toggleMute} aria-label={muted ? 'Turn sound on' : 'Mute'} title="Remembers your last choice">
+      <button class="mute" onclick={toggleMute} aria-label={muted ? 'Turn sound on' : 'Mute'} title="Scroll over the Carousel to change the volume">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d={muted ? 'M16 9l5 6M21 9l-5 6' : 'M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12'} /></svg>
-        {muted ? 'Muted' : 'Sound On'}
+        {muted ? 'Muted' : `${Math.round(volume * 100)}%`}
       </button>
       <div class="dots" role="tablist" aria-label="Choose clip">
         {#each list as c, i (c.path)}
