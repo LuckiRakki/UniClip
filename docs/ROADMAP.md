@@ -248,6 +248,7 @@ Rough sizes assume one developer working part-time. Treat them as relative effor
 - Local library: grid view, thumbnails, play, delete, open folder.
 - Game filter and sort in the Library showing icon, name and clip count, and a game icon next to the game name on each clip card.
 - Clip-saved notification and sound.
+- **"Clipping is on" notice** when a game starts: a Windows notification such as "Clipping Fortnite · Alt+F10 saves", with an on/off switch in Settings (on by default). It is a notification, not something drawn over the game (see section 1b); a true in-game overlay stays an opt-in idea for later.
 - Look and feel: Midnight theme as the default, the animated UniClip logo on launch and when a clip is saved, and the hollow-planet loading spinner.
 - **UI rules for every phase:** animations live only in the open window, so tray-only idle RAM is unchanged when the window is closed. Nothing draws over a running game (see section 1b).
 - **Milestone (v0.1):** you can use UniClip daily instead of another clipper, without a server. **Memory benchmark passes: under 200 MB idle with the replay buffer running.**
