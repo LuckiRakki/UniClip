@@ -385,10 +385,21 @@ fn open_window(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
+    // Wide like a media app: most of the main screen, centered (Lucki's request).
+    let (w, h) = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|m| {
+            let size = m.work_area().size.to_logical::<f64>(m.scale_factor());
+            ((size.width * 0.92).max(960.0), (size.height * 0.92).max(640.0))
+        })
+        .unwrap_or((1440.0, 860.0));
     let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("UniClip")
-        .inner_size(960.0, 640.0)
+        .inner_size(w, h)
         .min_inner_size(640.0, 420.0)
+        .center()
         .build();
 }
 
